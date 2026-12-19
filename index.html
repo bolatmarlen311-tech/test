@@ -118,6 +118,11 @@ body:not(.authed) main,body:not(.authed) nav,body:not(.authed) .meta{display:non
 .st{display:inline-block;font-size:12px;line-height:1.2;padding:3px 7px;border-radius:10px;background:var(--panel);color:var(--ink);white-space:nowrap}
 .st.to_pick{background:#fde7c6;color:#6b4100}.st.picking{background:#d9e8f5;color:#16466b}.st.shortage{background:#fbd5d3;color:#8a1410}
 .st.picked{background:#e2dcf5;color:#3a2a75}.st.ready{background:#d4eedc;color:#1d5a32}.st.shipped{background:#cfe7ea;color:#164c52}.st.delivered{background:#e3e3e3;color:#333}
+.hints{display:grid;gap:6px}.hint{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;background:var(--card);border:1px solid var(--rule);border-left:4px solid var(--rule);border-radius:4px;padding:9px 12px}
+.hint.p1{border-left-color:var(--red)}.hint.p2{border-left-color:#e8a33d}.hint.p3{border-left-color:var(--slate)}.hint .lb{font-size:12px;color:var(--mute);white-space:nowrap}.hint .tx b{font-weight:600}
+.aiplan{background:var(--card);border:1px solid var(--rule);border-radius:4px;padding:14px 16px;white-space:pre-wrap;line-height:1.5;margin-bottom:18px}
+.late{color:var(--red)}.nx{font-size:13px}.acts-log{display:grid;gap:6px}.acts-log ul{margin:0;padding-left:18px;font-size:14px}.acts-log .row{display:flex;gap:6px}.acts-log .row input{flex:1}
+.quick{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
 .warn{font-size:13px;color:var(--red);grid-column:1/-1;margin-top:-2px}.warn.i{color:var(--slate)}
 .ops{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;align-items:start}
 .ops .col{background:var(--panel);border-radius:6px;padding:10px;display:grid;gap:8px;align-content:start;min-height:120px}
@@ -157,6 +162,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0;display:grid;gap:12px}
     </div>
     <nav id="nav">
       <a href="#overview">Обзор</a>
+      <a href="#today">Мой день</a>
       <a href="#pipeline">Воронка сделок</a>
       <a href="#clients">Клиенты</a>
       <a href="#products">Товары и склад</a>
@@ -202,6 +208,14 @@ fieldset{border:0;padding:0;margin:0;min-width:0;display:grid;gap:12px}
   </div>
 </section>
 
+<section id="v-today" hidden>
+  <div class="bar"><h2 id="t-h">Мой день</h2><select id="t-mgr" aria-label="Менеджер" style="width:auto"></select><button class="pri" id="t-plan">План на день от ИИ</button></div>
+  <div id="t-plan-out" class="aiplan" hidden></div>
+  <div class="kpis" id="t-sum"></div>
+  <div class="panel"><h3 style="margin-top:0">Что сделать</h3><div class="hints" id="t-list"></div></div>
+  <div class="panel" id="t-rop-p" style="margin-top:18px"><h3 style="margin-top:0">Контроль РОП — по менеджерам</h3><div class="scroll" id="t-rop"></div></div>
+  <p class="note">Подсказки CRM строит сама по правилам: просроченные шаги, неоплаченные счета, недостачи, забытые клиенты, фитинги к трубам. ИИ-план составляется по кнопке, по тем же данным.</p>
+</section>
 <section id="v-pipeline" hidden>
   <div class="bar"><h2>Воронка сделок</h2><input id="q-deals" type="search" placeholder="Поиск по сделкам и клиентам" aria-label="Поиск по сделкам"><select id="f-mgr" aria-label="Менеджер" style="width:auto;flex:0 1 220px"><option value="">Все менеджеры</option></select><button class="pri" id="add-deal">Новая сделка</button></div>
   <div class="board" id="board"></div>
@@ -275,8 +289,8 @@ fieldset{border:0;padding:0;margin:0;min-width:0;display:grid;gap:12px}
 {
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const COLS=['categories','clients','products','deals','managers'];
-const S={categories:new Map,clients:new Map,products:new Map,deals:new Map,managers:new Map};
+const COLS=['categories','clients','products','deals','managers','activities'];
+const S={categories:new Map,clients:new Map,products:new Map,deals:new Map,managers:new Map,activities:new Map};
 const STAGES=[['lead','Новый лид'],['talk','Переговоры'],['invoice','Счёт выставлен'],['paid','Оплачено'],['shipped','Отгружено'],['lost','Отказ']];
 const SN=Object.fromEntries(STAGES);
 const WON=['paid','shipped'],OPEN=['lead','talk','invoice'];
@@ -319,11 +333,12 @@ const FIELDS={categories:['id','name','parentId','sort','docs'],managers:['id','
     'brand','country','photo','material','thread','pressure','temperature','specs','warranty','weight','volume','packQty','palletQty','multiple',
     'cell','barcode','maxStock','leadDays','supplier','storage','hsCode','related','docs'],
   deals:['id','title','clientId','managerId','stage','date','note','items','stockOut',
-    'opsStatus','picker','delivery','address','deliveryDate','vehicle','driver','places','pallets','picked','opsNote']};
+    'opsStatus','picker','delivery','address','deliveryDate','vehicle','driver','places','pallets','picked','opsNote','nextStep','nextDate'],
+  activities:['id','clientId','dealId','kind','text','at','by']};
 const COSTS=new Map();
 const snake=f=>f.replace(/[A-Z]/g,c=>'_'+c.toLowerCase());
 function toRow(col,o){const r={};for(const f of FIELDS[col]){let v=o[f];if(v===undefined)continue;if(v===''&&(/Id$/.test(f)||/date$/i.test(f)||f==='created'))v=null;r[snake(f)]=v}return r}
-function fromRow(col,r){const o={};for(const f of FIELDS[col]){const v=r[snake(f)];o[f]=v===null?(/Id$/.test(f)?'':v):v}if(col==='products'){for(const k of PNUM)o[k]=+o[k]||0;o.related=o.related||[];o.docs=o.docs||[];o.cost=COSTS.get(o.id)||0}if(col==='clients')o.priceType=o.priceType||'retail';if(col==='categories'){o.sort=+o.sort||0;o.docs=o.docs||[]}if(col==='deals'){o.opsStatus=o.opsStatus||'';o.delivery=o.delivery||'delivery';o.picked=o.picked||{};o.history=r.history||[];o.places=+o.places||0;o.pallets=+o.pallets||0}if(col==='managers')o.dept=o.dept||'sales';return o}
+function fromRow(col,r){const o={};for(const f of FIELDS[col]){const v=r[snake(f)];o[f]=v===null?(/Id$/.test(f)?'':v):v}if(col==='products'){for(const k of PNUM)o[k]=+o[k]||0;o.related=o.related||[];o.docs=o.docs||[];o.cost=COSTS.get(o.id)||0}if(col==='clients'){o.priceType=o.priceType||'retail';o.lastContact=r.last_contact||''}if(col==='categories'){o.sort=+o.sort||0;o.docs=o.docs||[]}if(col==='deals'){o.opsStatus=o.opsStatus||'';o.delivery=o.delivery||'delivery';o.picked=o.picked||{};o.history=r.history||[];o.nextStep=o.nextStep||'';o.nextDate=o.nextDate||'';o.places=+o.places||0;o.pallets=+o.pallets||0}if(col==='managers')o.dept=o.dept||'sales';return o}
 const fail=(what,e)=>{if(e)toast(what+': '+(e.message||e))};
 // a refused write (role rules in the database) must not leave the screen showing a change that did not happen
 async function refetch(col,id){const {data}=await sb.from(col).select('*').eq('id',id).maybeSingle();if(data)S[col].set(id,fromRow(col,data));else S[col].delete(id);render()}
@@ -349,9 +364,9 @@ const DEPT={sales:'Продажи',head:'Руководство продаж',wa
 const isSales=()=>['admin','head','manager'].includes(ROLE);
 const canPrice=()=>['admin','head'].includes(ROLE);
 const canCatalog=()=>['admin','head','warehouse'].includes(ROLE);
-const ALLV=['overview','pipeline','clients','products','warehouse','delivery','managers','assistant'];
-const ROLE_VIEWS={admin:ALLV,head:ALLV,manager:['overview','pipeline','clients','products','warehouse','delivery','assistant'],
-  warehouse:['warehouse','delivery','products'],loader:['warehouse','products'],logistics:['delivery','warehouse','products','clients']};
+const ALLV=['overview','today','pipeline','clients','products','warehouse','delivery','managers','assistant'];
+const ROLE_VIEWS={admin:ALLV,head:ALLV,manager:['today','overview','pipeline','clients','products','warehouse','delivery','assistant'],
+  warehouse:['warehouse','delivery','products','assistant'],loader:['warehouse','products','assistant'],logistics:['delivery','warehouse','products','clients','assistant']};
 const myViews=()=>ROLE_VIEWS[ROLE]||['products'];
 const USERS=new Map();
 const later=()=>{clearTimeout(rT);rT=setTimeout(render,60)};
@@ -448,7 +463,7 @@ function applyRole(){
 addEventListener('hashchange',route);route();
 
 /* ---------- render ---------- */
-function render(){RES=reserved();rMgrFilter();rOverview();rBoard();rClients();rCats();rProducts();rManagers();rWarehouse();rDelivery()}
+function render(){RES=reserved();rToday();rMgrFilter();rOverview();rBoard();rClients();rCats();rProducts();rManagers();rWarehouse();rDelivery()}
 let mgrKey='';
 function rMgrFilter(){
   const el=$('#f-mgr'),k=sorted('managers').map(m=>m.id+m.name).join('|');
@@ -525,7 +540,7 @@ function rBoard(){
   $('#board').innerHTML=STAGES.map(([k,n],i)=>{
     const ds=deals.filter(d=>d.stage===k);
     return `<div class="col${WON.includes(k)?' won-c':''}" data-stage="${k}"><header><b>${n}</b><span>${ds.length} · ${money(ds.reduce((a,d)=>a+dealSum(d),0))}</span></header>
-    ${ds.map(d=>`<div class="deal" draggable="true" data-d="${esc(d.id)}" tabindex="0"><span class="t">${esc(d.title||'Сделка')}</span><span class="muted">${esc(cname(d.clientId))}</span>${d.opsStatus?stBadge(d.opsStatus):""}<span style="font-size:14px;color:var(--slate)">${esc(mname(d.managerId))}</span><span class="sum">${money(dealSum(d))}</span><span class="muted" style="font-size:13px">${fdate(d.date)}${(d.items||[]).length?' · '+d.items.length+' поз.':''}</span>
+    ${ds.map(d=>`<div class="deal" draggable="true" data-d="${esc(d.id)}" tabindex="0"><span class="t">${esc(d.title||'Сделка')}</span><span class="muted">${esc(cname(d.clientId))}</span>${d.opsStatus?stBadge(d.opsStatus):""}${d.nextStep&&!["shipped","lost"].includes(d.stage)?`<span class="nx ${d.nextDate&&d.nextDate<today()?"late":"muted"}">→ ${esc(d.nextStep)}${d.nextDate?" · "+fdate(d.nextDate):""}</span>`:(OPEN.includes(d.stage)?`<span class="nx late">нет следующего шага</span>`:"")}<span style="font-size:14px;color:var(--slate)">${esc(mname(d.managerId))}</span><span class="sum">${money(dealSum(d))}</span><span class="muted" style="font-size:13px">${fdate(d.date)}${(d.items||[]).length?' · '+d.items.length+' поз.':''}</span>
     <div class="acts"><button class="sm ghost" data-mv="-1" ${i===0?'disabled':''} aria-label="На этап назад">←</button><button class="sm ghost" data-mv="1" ${i===STAGES.length-1?'disabled':''} aria-label="На этап вперёд">→</button></div></div>`).join('')||'<div class="muted" style="font-size:14px">Пусто</div>'}</div>`}).join('');
 }
 function moveDeal(id,stage){const d=S.deals.get(id);if(!d||d.stage===stage)return;
@@ -613,6 +628,7 @@ function editClient(id){
   open(`<h2>${id?'Клиент':'Новый клиент'}</h2><div class="f2">${field('c-name','Контактное лицо',c.name,'text','required')}${field('c-company','Компания',c.company)}${field('c-phone','Телефон',c.phone,'tel')}${field('c-email','Эл. почта',c.email,'email')}${field('c-city','Город',c.city)}${field('c-addr','Адрес доставки',c.address,'text','placeholder="улица, дом, склад клиента"')}<label>Ответственный менеджер<select id="c-mgr"><option value="">— не назначен —</option>${mgrOpts(c.managerId)}</select></label><label>Тип цены<select id="c-pt">${Object.entries(PT).map(([k,n])=>`<option value="${k}" ${k===(c.priceType||'retail')?'selected':''}>${n}</option>`).join('')}</select></label></div><label>Заметки<textarea id="c-note">${esc(c.note)}</textarea></label>${foot(!!id)}`,
   ()=>{save('clients',{...c,id:c.id||uid(),name:val('c-name'),company:val('c-company'),phone:val('c-phone'),email:val('c-email'),city:val('c-city'),address:val('c-addr'),managerId:$('#c-mgr').value,priceType:$('#c-pt').value,note:val('c-note'),created:c.created||today()})},
   ()=>delWithUndo('clients',c,'Клиент'));
+  if(id){frm.querySelector('.dfoot').insertAdjacentHTML('beforebegin',actBlock(id,''));bindAct(id,'')}
 }
 function editProduct(id){
   const p0=S.products.get(id);
@@ -696,18 +712,34 @@ function editDeal(id,stage){
   ${field('d-ddate','Дата доставки / выдачи',d.deliveryDate||'','date',dis)}
   <label id="d-addr-l">Адрес доставки<input id="d-addr" value="${esc(d.address||'')}" placeholder="${esc(cl?.address||'адрес из карточки клиента')}" ${dis}></label></div>
   <div><div class="bar" style="margin:0 0 8px"><h3 style="flex:1">Позиции</h3>${ro?'':'<button type="button" class="sm" id="d-fit">+ Фитинги к товарам</button><button type="button" class="sm" id="d-add">+ Позиция</button>'}</div><div class="items" id="d-items">${(d.items.length?d.items:[{}]).map(itemRow).join('')}</div>${prods.length?'':'<p class="note">Сначала добавьте товары в разделе «Товары и склад».</p>'}</div>
-  <div class="tot" id="d-tot"></div><label>Заметки для склада и логиста<textarea id="d-note" ${dis}>${esc(d.note)}</textarea></label>
+  <div class="tot" id="d-tot"></div>
+  ${isSales()&&!['shipped','lost'].includes(d.stage)||d.nextStep?`<div class="f2"><label style="grid-column:span 2">Следующий шаг<input id="d-next" value="${esc(d.nextStep||'')}" placeholder="Например: перезвонить, согласовать КП, напомнить об оплате" ${isSales()?'':'disabled'}></label>
+  <label>Когда<input id="d-ndate" type="date" value="${esc(d.nextDate||'')}" ${isSales()?'':'disabled'}>${isSales()?`<span class="quick">${[['Сегодня',0],['Завтра',1],['+3 дня',3],['Неделя',7]].map(([l,n])=>`<button type="button" class="ghost sm" data-nd="${n}">${l}</button>`).join('')}</span>`:''}</label></div>`:''}
+  <label>Заметки для склада и логиста<textarea id="d-note" ${dis}>${esc(d.note)}</textarea></label>
+  ${id&&isSales()?`<div><button type="button" class="sm" id="d-ai">Помочь с этой сделкой (ИИ)</button><div id="d-ai-out" class="aiplan" hidden style="margin:8px 0 0"></div></div>`:''}
+  ${id&&d.clientId?actBlock(d.clientId,id):''}
   ${(d.history||[]).length?`<details><summary class="muted" style="cursor:pointer">История заказа</summary><ul class="hist">${d.history.map(h=>`<li>${esc(new Date(h.at).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))} — ${esc(staffName(h.by))}: ${esc(h.to?ON[h.to]:'возврат менеджеру')}${h.note?' — '+esc(h.note):''}</li>`).join('')}</ul></details>`:''}
-  ${ro?`<div class="dfoot"><button type="button" id="f-cancel">Закрыть</button>${acts.map((a,i)=>`<button type="button" class="${a[2]}" data-dact="${i}">${esc(a[1])}</button>`).join('')}</div>`:foot(!!id)}`,
+  ${ro?`<div class="dfoot"><button type="button" id="f-cancel">Закрыть</button>${isSales()&&id?'<button type="button" id="d-savenext">Сохранить шаг</button>':''}${acts.map((a,i)=>`<button type="button" class="${a[2]}" data-dact="${i}">${esc(a[1])}</button>`).join('')}</div>`:foot(!!id)}`,
   ro?null:()=>{
     const items=readItems();
     const nd={...d,id:d.id||uid(),title:val('d-title'),clientId:$('#d-client').value,managerId:$('#d-mgr').value,stage:$('#d-stage').value,date:val('d-date')||today(),note:val('d-note'),items,
-      delivery:$('#d-delivery').value,deliveryDate:val('d-ddate'),address:val('d-addr')};
+      delivery:$('#d-delivery').value,deliveryDate:val('d-ddate'),address:val('d-addr'),...nextVals()};
+    if(OPEN.includes(nd.stage)&&!nd.nextStep)setTimeout(()=>toast('Сделка сохранена без следующего шага — она появится в «Моём дне»'),1600);
     const bad=items.filter(i=>{const p=S.products.get(i.pid);return p&&floorPrice(p)&&i.price<floorPrice(p)});
     if(bad.length&&ROLE!=='admin'&&ROLE!=='head'){toast(`Цена ниже минимальной (${PT.dealer}) у ${bad.length} поз. Согласуйте с РОП`);return false}
     saveDeal(nd,id?d:null);
     if(!id&&['invoice','paid'].includes(nd.stage))setTimeout(()=>toast('Сделка сохранена. Чтобы склад начал сборку, откройте её и нажмите «Передать на склад»'),1600);
   },ro||!id?null:()=>delWithUndo('deals',d,'Сделка'));
+  const nextVals=()=>$('#d-next')?{nextStep:$('#d-next').value.trim(),nextDate:$('#d-ndate').value}:{};
+  frm.querySelectorAll('[data-nd]').forEach(b=>b.onclick=()=>{$('#d-ndate').value=addDays(+b.dataset.nd)});
+  if($('#d-savenext'))$('#d-savenext').onclick=async()=>{const v=nextVals();const {error}=await sb.from('deals').update(toRow('deals',v)).eq('id',d.id);if(error){fail('Не сохранилось',error);return}S.deals.set(d.id,{...S.deals.get(d.id),...v});render();dlg.close();toast('Следующий шаг сохранён')};
+  if(id&&d.clientId)bindAct(d.clientId,id);
+  if($('#d-ai'))$('#d-ai').onclick=async()=>{const b=$('#d-ai'),out=$('#d-ai-out');b.disabled=true;b.textContent='ИИ разбирает сделку…';out.hidden=false;out.textContent='Читаю историю клиента и сделки…';
+    try{const t=await aiCall({mode:'deal_help',dealId:d.id});out.innerHTML=md(t);
+      const m=t.match(/ШАГ:\s*([^|\n]+?)\s*\|\s*СРОК:\s*(\d{4}-\d{2}-\d{2})/);
+      if(m&&$('#d-next')){const btn=document.createElement('button');btn.type='button';btn.className='sm pri';btn.style.marginTop='8px';btn.textContent='Сделать следующим шагом: '+m[1].trim().slice(0,60);
+        btn.onclick=()=>{$('#d-next').value=m[1].trim();$('#d-ndate').value=m[2];toast(ro?'Нажмите «Сохранить шаг»':'Нажмите «Сохранить»')};out.after(btn)}}
+    catch(e){out.textContent=e.message}b.disabled=false;b.textContent='Спросить ещё раз'};
   const readItems=()=>[...frm.querySelectorAll('.item')].map(r=>({pid:r.querySelector('.i-p').value,qty:+r.querySelector('.i-q').value||0,price:+r.querySelector('.i-pr').value||0})).filter(i=>i.pid&&i.qty);
   frm.querySelectorAll('[data-dact]').forEach(b=>b.onclick=async()=>{const [to]=acts[+b.dataset.dact];
     if(to==='to_pick'){if(!(d.items||[]).length){toast('В заказе нет позиций');return}if(d.delivery!=='pickup'&&!d.address&&!cl?.address&&!confirm('Адрес доставки не указан. Всё равно передать на склад?'))return}
@@ -715,7 +747,7 @@ function editDeal(id,stage){
   if(!ro&&id&&opsActions(d).some(a=>a[0]==='to_pick')){
     const f=frm.querySelector('.dfoot');const b=document.createElement('button');b.type='button';b.className='pri';b.textContent='Сохранить и передать на склад';
     b.onclick=async()=>{const items=readItems();if(!items.length){toast('В заказе нет позиций');return}
-      const nd={...d,title:val('d-title'),clientId:$('#d-client').value,managerId:$('#d-mgr').value,stage:$('#d-stage').value,date:val('d-date')||today(),note:val('d-note'),items,delivery:$('#d-delivery').value,deliveryDate:val('d-ddate'),address:val('d-addr')};
+      const nd={...d,title:val('d-title'),clientId:$('#d-client').value,managerId:$('#d-mgr').value,stage:$('#d-stage').value,date:val('d-date')||today(),note:val('d-note'),items,delivery:$('#d-delivery').value,deliveryDate:val('d-ddate'),address:val('d-addr'),...nextVals()};
       if(!['invoice','paid'].includes(nd.stage)){toast('На склад передаётся заказ с выставленным счётом или оплатой');return}
       const bad=items.filter(i=>{const p=S.products.get(i.pid);return p&&floorPrice(p)&&i.price<floorPrice(p)});
       if(bad.length&&ROLE!=='admin'&&ROLE!=='head'){toast('Цена ниже минимальной — согласуйте с РОП');return}
@@ -899,6 +931,98 @@ function printPick(list){
   win.document.write(`<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Лист сборки</title><style>body{font:14px system-ui;margin:20px}h1{font-size:18px;margin:0}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:5px 7px;text-align:left}td.cell{font-weight:700}.n{text-align:right}.muted{color:#666}section{page-break-after:always;margin-bottom:24px}input{width:16px;height:16px}</style></head><body>${body}<script>print()<\/script></body></html>`);win.document.close();
 }
 
+
+/* ---------- active assistant: next steps, contact log, daily hints ---------- */
+const KIND=[['call','Звонок'],['meet','Встреча'],['msg','Сообщение'],['note','Заметка']],KN=Object.fromEntries(KIND);
+const daysSince=d=>d?Math.floor((Date.parse(today())-Date.parse(String(d).slice(0,10)))/864e5):1e9;
+const addDays=n=>ymd(new Date(Date.now()+n*864e5));
+const myMid=()=>{const e=myEmail();return e?(sorted('managers').find(m=>(m.email||'').toLowerCase()===e)?.id||''):''};
+const clientActs=cid=>sorted('activities').filter(a=>a.clientId===cid).sort((a,b)=>String(b.at).localeCompare(String(a.at)));
+const lastTouch=c=>{const a=clientActs(c.id)[0];const x=[c.lastContact,a&&String(a.at).slice(0,10)].filter(Boolean).sort();return x[x.length-1]||''};
+function actBlock(cid,did){
+  if(!cid)return'';const list=clientActs(cid).slice(0,8);
+  return `<div class="acts-log"><b>Журнал контактов${cid?' — '+esc(cname(cid)):''}</b>${list.length?`<ul>${list.map(a=>`<li><span class="muted">${esc(new Date(a.at).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))} · ${esc(KN[a.kind]||a.kind)} · ${esc(staffName(a.by))}:</span> ${esc(a.text)}</li>`).join('')}</ul>`:'<span class="muted" style="font-size:14px">Контактов ещё не записано</span>'}
+  ${isSales()?`<div class="row"><select id="a-kind" style="width:auto" aria-label="Вид контакта">${KIND.map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}</select><input id="a-text" placeholder="О чём договорились: «просит КП на 20 бухт, перезвонить в пятницу»" aria-label="Текст контакта"><button type="button" class="sm" id="a-add">Записать</button></div>`:''}</div>`;
+}
+function bindAct(cid,did){
+  const b=$('#a-add');if(!b)return;
+  const go=()=>{const text=$('#a-text').value.trim();if(!text){$('#a-text').focus();return}
+    const a={id:uid(),clientId:cid,dealId:did||'',kind:$('#a-kind').value,text,at:new Date().toISOString(),by:myEmail()};
+    save('activities',a);const c=S.clients.get(cid);if(c)c.lastContact=today();
+    const box=b.closest('.acts-log');box.outerHTML=actBlock(cid,did);bindAct(cid,did);
+    toast('Контакт записан'+($('#d-next')?' — обновите следующий шаг':''));$('#d-next')?.focus()};
+  b.onclick=go;$('#a-text').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();go()}});
+}
+// rule-based hints; the AI plan reads the same list
+function hints(mid){
+  const T=today(),out=[],H=(p,lb,tx,o={})=>out.push({p,lb,tx,...o});
+  const mine=d=>!mid||d.managerId===mid;
+  const deals=sorted('deals').filter(mine);
+  for(const d of deals){
+    if(['shipped','lost'].includes(d.stage)){
+      const dl=(d.history||[]).filter(h=>h.to==='delivered').pop();
+      if(dl&&daysSince(dl.at)<=3)H(4,'После доставки',`Позвоните <b>${esc(cname(d.clientId))}</b>: всё ли пришло по «${esc(d.title)}», и спросите про следующий заказ`,{d:d.id,mgr:d.managerId});
+      continue}
+    const who=`<b>${esc(d.title||'Сделка')}</b> · ${esc(cname(d.clientId))}`;
+    if(d.nextDate&&d.nextDate<T)H(1,'Просрочено',`${who}: «${esc(d.nextStep||'шаг')}» — срок был ${fdate(d.nextDate)}`,{d:d.id,mgr:d.managerId,k:'late'});
+    else if(d.nextDate===T)H(2,'Сегодня',`${who}: ${esc(d.nextStep||'запланирован шаг')}`,{d:d.id,mgr:d.managerId,k:'today'});
+    if(!d.nextStep&&OPEN.includes(d.stage))H(3,'Нет шага',`${who}: не назначен следующий шаг — что и когда делаем?`,{d:d.id,mgr:d.managerId,k:'nostep'});
+    if(d.stage==='invoice'&&daysSince(d.date)>=3)H(1,'Счёт',`${who}: счёт не оплачен ${daysSince(d.date)} дн. (${money(dealSum(d))}) — напомните клиенту`,{d:d.id,mgr:d.managerId,k:'unpaid'});
+    if(d.stage==='paid'&&!d.opsStatus)H(1,'Склад',`${who}: оплачено, но не передано на склад`,{d:d.id,mgr:d.managerId,k:'handover'});
+    if(d.opsStatus==='shortage')H(1,'Недостача',`${who}: склад не может собрать — ${esc(d.opsNote||'причина не указана')}. Сообщите клиенту срок`,{d:d.id,mgr:d.managerId});
+    else if(!d.opsStatus&&d.opsNote&&['invoice','paid'].includes(d.stage))H(2,'Склад вернул',`${who}: ${esc(d.opsNote)}`,{d:d.id,mgr:d.managerId});
+    const moved=(d.history||[]).length?d.history[d.history.length-1].at:d.date;
+    if(['lead','talk'].includes(d.stage)&&daysSince(moved)>=14)H(3,'Зависла',`${who}: ${daysSince(moved)} дн. на этапе «${SN[d.stage]}» — дожмите или закройте как отказ`,{d:d.id,mgr:d.managerId,k:'stuck'});
+    if(!d.opsStatus&&['lead','talk','invoice'].includes(d.stage)){
+      const have=new Set((d.items||[]).map(i=>i.pid));
+      for(const i of d.items||[]){const p=S.products.get(i.pid);if(!p)continue;
+        const miss=(p.related||[]).filter(r=>!have.has(r)&&S.products.has(r));
+        if(miss.length){H(4,'Допродажа',`${who}: к «${esc(p.name)}» нет фитингов — предложите ${miss.slice(0,3).map(r=>'«'+esc(S.products.get(r).name)+'»').join(', ')}`,{d:d.id,mgr:d.managerId});break}
+        const fl=floorPrice(p);if(fl&&i.price&&i.price<fl){H(2,'Цена',`${who}: «${esc(p.name)}» по ${money(i.price)} — ниже минимальной ${money(fl)}`,{d:d.id,mgr:d.managerId});break}}}
+  }
+  const all=sorted('deals');
+  for(const c of sorted('clients').filter(c=>!mid||c.managerId===mid)){
+    const cd=all.filter(d=>d.clientId===c.id);
+    if(cd.some(d=>OPEN.includes(d.stage)||(d.stage==='paid')))continue;
+    const won=cd.filter(d=>WON.includes(d.stage)).map(d=>d.date).sort().pop();
+    const touch=lastTouch(c);
+    if(won&&daysSince(won)>=30&&daysSince(touch)>=14)H(3,'Забытый клиент',`<b>${esc(c.company||c.name)}</b>: не покупал ${daysSince(won)} дн.${touch?', последний контакт '+fdate(touch):''} — позвоните, предложите новинки`,{c:c.id,mgr:c.managerId,k:'forgot'});
+    else if(!cd.length&&daysSince(c.created)>=7&&daysSince(touch)>=7)H(3,'Без сделки',`<b>${esc(c.company||c.name)}</b>: клиент заведён, но сделки нет — узнайте потребность`,{c:c.id,mgr:c.managerId,k:'forgot'});
+    if(!c.managerId&&!mid)H(4,'Без менеджера',`<b>${esc(c.company||c.name)}</b>: не назначен ответственный менеджер`,{c:c.id});
+  }
+  return out.sort((a,b)=>a.p-b.p);
+}
+const hintText=h=>h.tx.replace(/<[^>]+>/g,'').replace(/&laquo;|&raquo;/g,'"').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>');
+function rToday(){
+  if(!$('#v-today'))return;
+  const boss=ROLE==='admin'||ROLE==='head',sel=$('#t-mgr'),staff=sorted('managers').filter(m=>['sales','head'].includes(m.dept));
+  const cur0=sel.value;sel.hidden=!boss;
+  if(boss){sel.innerHTML=`<option value="">Весь отдел</option>${staff.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}`;sel.value=staff.some(m=>m.id===cur0)?cur0:''}
+  const mid=boss?sel.value:myMid();
+  $('#t-h').textContent=boss?(mid?'День: '+mname(mid):'Мой день — отдел продаж'):'Мой день'+(mid?' — '+mname(mid):'');
+  const hs=hints(mid);
+  const cnt=k=>hs.filter(h=>h.k===k).length;
+  $('#t-sum').innerHTML=[['Просрочено',cnt('late'),true],['Сегодня',cnt('today')],['Неоплаченные счета',cnt('unpaid'),cnt('unpaid')>0],['Не переданы на склад',cnt('handover'),cnt('handover')>0],['Забытые клиенты',cnt('forgot')]]
+    .map(([l,v,hot])=>`<div class="kpi${hot&&v?' hot':''}"><span>${l}</span><b>${v}</b></div>`).join('');
+  const note=!boss&&!mid?'<p class="note">Ваша почта не привязана к сотруднику — показаны все сделки. Попросите РОП указать вашу почту в разделе «Сотрудники».</p>':'';
+  $('#t-list').innerHTML=note+(hs.length?hs.slice(0,120).map(h=>`<div class="hint p${h.p}"><span class="lb">${h.lb}</span><span class="tx">${h.tx}${boss&&!mid&&h.mgr?` <span class="muted">· ${esc(mname(h.mgr))}</span>`:''}</span>${h.d?`<button class="sm" data-od="${esc(h.d)}">Открыть</button>`:h.c?`<button class="sm" data-c="${esc(h.c)}">Открыть</button>`:'<span></span>'}</div>`).join(''):'<div class="muted">Всё сделано — срочных задач нет. Можно позвонить постоянным клиентам.</div>');
+  $('#t-rop-p').hidden=!boss||!!mid;
+  if(boss&&!mid){const all=hints('');
+    const row=m=>{const x=all.filter(h=>h.mgr===m.id),c=k=>x.filter(h=>h.k===k).length,open=sorted('deals').filter(d=>d.managerId===m.id&&OPEN.includes(d.stage));
+      return `<tr class="click" data-tm="${esc(m.id)}"><td><b>${esc(m.name)}</b></td><td class="n">${open.length}</td><td class="n ${c('late')?'low':''}">${c('late')}</td><td class="n ${c('nostep')?'low':''}">${c('nostep')}</td><td class="n ${c('unpaid')?'low':''}">${c('unpaid')}</td><td class="n ${c('handover')?'low':''}">${c('handover')}</td><td class="n">${c('stuck')}</td><td class="n">${c('forgot')}</td><td class="n">${sorted('activities').filter(a=>daysSince(a.at)<=7&&(a.by||'')===(m.email||'').toLowerCase()&&m.email).length}</td></tr>`};
+    $('#t-rop').innerHTML=staff.length?`<table><thead><tr><th>Менеджер</th><th class="n">Открытых сделок</th><th class="n">Просрочено</th><th class="n">Без шага</th><th class="n">Неоплач. счета</th><th class="n">Не на складе</th><th class="n">Зависли</th><th class="n">Забытые клиенты</th><th class="n">Контактов за 7 дн.</th></tr></thead><tbody>${staff.map(row).join('')}</tbody></table>`:'<div class="muted">Нет сотрудников отдела продаж</div>'}
+}
+const md=t=>esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^#{1,4}\s*(.+)$/gm,'<b>$1</b>');
+async function aiCall(body){
+  const {data:{session}}=await sb.auth.getSession();
+  const r=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(session?.access_token||'')},body:JSON.stringify({currency:cur,...body})});
+  const j=await r.json().catch(()=>({}));if(!r.ok||!j.reply)throw new Error(j.error||'Помощник не ответил ('+r.status+')');return j.reply;
+}
+$('#t-plan').onclick=async()=>{const b=$('#t-plan'),out=$('#t-plan-out'),boss=ROLE==='admin'||ROLE==='head',mid=boss?$('#t-mgr').value:myMid();
+  b.disabled=true;b.textContent='Составляю план…';out.hidden=false;out.textContent='ИИ читает сделки, клиентов и журнал контактов…';
+  try{out.innerHTML=md(await aiCall({mode:'day_plan',managerId:mid,hints:hints(mid).slice(0,60).map(h=>h.lb+': '+hintText(h))}))}catch(e){out.textContent=e.message}
+  b.disabled=false;b.textContent='Обновить план'};
+
 /* ---------- events ---------- */
 $('#add-client').onclick=$('#ov-add-c').onclick=()=>editClient();
 $('#add-product').onclick=$('#ov-add-p').onclick=()=>editProduct();
@@ -911,11 +1035,14 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-unac
   const {error}=await sb.from('crm_users').delete().eq('email',email);if(error){fail('Не удалось',error);return}USERS.delete(email);render();toast('Доступ убран: '+email)});
 $('#f-mgr').addEventListener('change',render);
 $('#wh-print').onclick=()=>{let ds=sorted('deals').filter(d=>['to_pick','picking'].includes(d.opsStatus));if(ROLE==='loader')ds=ds.filter(d=>(d.picker||'')===myEmail());if(!ds.length){toast('Нет заказов к сборке');return}printPick(ds)};
+$('#t-mgr').addEventListener('change',()=>{$('#t-plan-out').hidden=true;rToday()});
 for(const id of['q-deals','q-clients','q-products','q-wh','q-dl'])$('#'+id).addEventListener('input',render);
 document.addEventListener('click',e=>{
   const mv=e.target.closest('[data-mv]');
   if(mv){const id=mv.closest('.deal').dataset.d,d=S.deals.get(id),i=STAGES.findIndex(s=>s[0]===d.stage)+(+mv.dataset.mv);if(STAGES[i])moveDeal(id,STAGES[i][0]);return}
   const or=e.target.closest('[data-order]');if(or){openOrder(or.dataset.order);return}
+  const od=e.target.closest('[data-od]');if(od){editDeal(od.dataset.od);return}
+  const tm=e.target.closest('[data-tm]');if(tm){$('#t-mgr').value=tm.dataset.tm;rToday();scrollTo({top:0,behavior:'smooth'});return}
   const dl=e.target.closest('.deal');if(dl){editDeal(dl.dataset.d);return}
   const c=e.target.closest('[data-c]');if(c){editClient(c.dataset.c);return}
   const m=e.target.closest('[data-m]');if(m){editManager(m.dataset.m);return}
@@ -1111,13 +1238,13 @@ $('#pl-p').onclick=()=>{
 };
 
 /* ---------- assistant ---------- */
-const PRESETS=['Какие сделки зависли и что с ними сделать?','Что заканчивается на складе и сколько докупить?','Сравни менеджеров по выручке за последние 3 месяца','Напиши коммерческое предложение клиенту по последней открытой сделке'];
+const PRESETS=['Как мне работать в CRM? Объясни по шагам для моей роли','Что я сегодня забыл сделать?','Какие сделки зависли и что с ними сделать?','Что заканчивается на складе и сколько докупить?','Сравни менеджеров по выручке за последние 3 месяца','Напиши коммерческое предложение клиенту по последней открытой сделке'];
 let chat=[],busy=false;
 $('#ai-presets').innerHTML=PRESETS.map((t,i)=>`<button class="sm" data-pre="${i}">${esc(t)}</button>`).join('');
 function rChat(pending){
   const log=$('#ai-log');log.textContent='';
   if(!chat.length&&!pending){const d=document.createElement('div');d.className='muted';d.textContent='Задайте вопрос или выберите подсказку ниже.';log.append(d)}
-  for(const m of chat){const d=document.createElement('div');d.className='msg '+(m.err?'e':m.role==='user'?'u':'a');d.textContent=m.content;log.append(d)}
+  for(const m of chat){const d=document.createElement('div');d.className='msg '+(m.err?'e':m.role==='user'?'u':'a');if(m.role==='assistant'&&!m.err)d.innerHTML=md(m.content);else d.textContent=m.content;log.append(d)}
   if(pending){const d=document.createElement('div');d.className='msg a muted';d.textContent='Думаю…';log.append(d)}
   $('#ai-presets').hidden=chat.length>0;
   log.lastElementChild?.scrollIntoView({block:'nearest'});
