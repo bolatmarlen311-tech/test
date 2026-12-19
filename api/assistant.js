@@ -106,7 +106,7 @@ export default async function handler(req, res) {
     .slice(-12)
     .map(m => ({ role: m.role, content: m.content.slice(0, 4000) }));
   if (!messages.length || messages[messages.length - 1].role !== 'user') return res.status(400).json({ error: 'Пустой вопрос.' });
-  const currency = String(body?.currency || '₽').slice(0, 8);
+  const currency = String(body?.currency || '₸').slice(0, 8);
 
   let data;
   try {
