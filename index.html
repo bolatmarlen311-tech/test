@@ -111,6 +111,28 @@ body:not(.authed) main,body:not(.authed) nav,body:not(.authed) .meta{display:non
 .imp textarea{min-height:160px;font-size:14px}
 .imp .prev{max-height:320px;overflow:auto;border:1px solid var(--rule);border-radius:4px}
 .imp .prev td,.imp .prev th{padding:6px 8px;font-size:14px}
+.dtabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--rule);margin:-4px 0 4px}
+.dtabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;min-height:38px;padding:4px 10px;font-size:15px}
+.dtabs button.on{border-bottom-color:var(--red);font-weight:600}
+.tabp[hidden]{display:none!important}
+.st{display:inline-block;font-size:12px;line-height:1.2;padding:3px 7px;border-radius:10px;background:var(--panel);color:var(--ink);white-space:nowrap}
+.st.to_pick{background:#fde7c6;color:#6b4100}.st.picking{background:#d9e8f5;color:#16466b}.st.shortage{background:#fbd5d3;color:#8a1410}
+.st.picked{background:#e2dcf5;color:#3a2a75}.st.ready{background:#d4eedc;color:#1d5a32}.st.shipped{background:#cfe7ea;color:#164c52}.st.delivered{background:#e3e3e3;color:#333}
+.warn{font-size:13px;color:var(--red);grid-column:1/-1;margin-top:-2px}.warn.i{color:var(--slate)}
+.ops{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;align-items:start}
+.ops .col{background:var(--panel);border-radius:6px;padding:10px;display:grid;gap:8px;align-content:start;min-height:120px}
+.ops .col header{display:flex;justify-content:space-between;gap:6px;font-size:14px}
+.ocard{background:var(--card);border:1px solid var(--rule);border-radius:6px;padding:10px;display:grid;gap:3px;cursor:pointer;text-align:start;font:inherit;color:inherit}
+.ocard:hover{border-color:var(--slate)}.ocard .t{font-weight:600}.ocard .m{font-size:13px;color:var(--mute)}
+.pick td,.pick th{padding:7px 8px;font-size:15px}.pick td.cell{font-weight:600;white-space:nowrap}.pick tr.done td{text-decoration:line-through;color:var(--mute)}
+.pick input[type=checkbox]{width:22px;height:22px}
+.hist{font-size:13px;color:var(--mute);display:grid;gap:2px;margin:0;padding-left:18px}
+.thumb{width:120px;height:120px;object-fit:contain;border:1px solid var(--rule);border-radius:4px;background:#fff}
+.docs{display:grid;gap:6px}.docs .d{display:flex;gap:8px;align-items:center;justify-content:space-between;border:1px solid var(--rule);border-radius:4px;padding:6px 8px;font-size:14px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}.chip{font-size:13px;border:1px solid var(--rule);border-radius:12px;padding:2px 8px;display:inline-flex;gap:6px;align-items:center}
+.chip button{border:0;background:transparent;min-height:0;padding:0;font-size:13px;cursor:pointer}
+fieldset[disabled] input,fieldset[disabled] select,fieldset[disabled] textarea{opacity:.75}
+fieldset{border:0;padding:0;margin:0;min-width:0;display:grid;gap:12px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 8px 8px 16px;border-radius:6px;display:flex;gap:10px;align-items:center;z-index:9}
 #toast button{background:transparent;color:inherit;border-color:currentColor}
 #toast[hidden]{display:none}
@@ -138,7 +160,9 @@ body:not(.authed) main,body:not(.authed) nav,body:not(.authed) .meta{display:non
       <a href="#pipeline">Воронка сделок</a>
       <a href="#clients">Клиенты</a>
       <a href="#products">Товары и склад</a>
-      <a href="#managers">Менеджеры</a>
+      <a href="#warehouse">Склад</a>
+      <a href="#delivery">Доставка</a>
+      <a href="#managers">Сотрудники</a>
       <a href="#assistant">Помощник</a>
     </nav>
   </div>
@@ -181,7 +205,7 @@ body:not(.authed) main,body:not(.authed) nav,body:not(.authed) .meta{display:non
 <section id="v-pipeline" hidden>
   <div class="bar"><h2>Воронка сделок</h2><input id="q-deals" type="search" placeholder="Поиск по сделкам и клиентам" aria-label="Поиск по сделкам"><select id="f-mgr" aria-label="Менеджер" style="width:auto;flex:0 1 220px"><option value="">Все менеджеры</option></select><button class="pri" id="add-deal">Новая сделка</button></div>
   <div class="board" id="board"></div>
-  <p class="note">Перетащите карточку в другую колонку или нажмите ← →. При переходе в «Отгружено» товары списываются со склада, при возврате — возвращаются.</p>
+  <p class="note">Перетащите карточку в другую колонку или нажмите ← →. Оплаченный заказ передайте на склад из карточки сделки: дальше его ведут завсклад, грузчик и логист, а этап «Отгружено» и списание со склада ставятся сами при отгрузке.</p>
 </section>
 
 <section id="v-clients" hidden>
@@ -195,15 +219,39 @@ body:not(.authed) main,body:not(.authed) nav,body:not(.authed) .meta{display:non
 </section>
 
 <section id="v-managers" hidden>
-  <div class="bar"><h2>Менеджеры</h2><button class="pri" id="add-manager">Новый менеджер</button></div>
+  <div class="bar"><h2>Сотрудники</h2><button class="pri" id="add-manager">Новый сотрудник</button></div>
   <div class="scroll" id="managers"></div>
   <div class="panel" id="access" style="margin-top:28px">
     <h3>Доступ к CRM</h3>
     <p class="muted" style="margin-top:0">Войти в CRM могут только эти email. Сотрудник регистрируется на странице входа с тем же адресом.</p>
-    <div class="bar" id="acc-add"><input id="acc-email" type="email" placeholder="email сотрудника" aria-label="Email сотрудника"><select id="acc-role" style="width:auto"><option value="manager">Менеджер</option><option value="admin">Администратор</option></select><button class="pri" id="acc-btn">Дать доступ</button></div>
+    <div class="bar" id="acc-add"><input id="acc-email" type="email" placeholder="email сотрудника" aria-label="Email сотрудника"><select id="acc-role" style="width:auto"><option value="manager">Менеджер по продажам</option><option value="head">РОП</option><option value="warehouse">Завсклад</option><option value="loader">Грузчик</option><option value="logistics">Логист</option><option value="admin">Администратор</option></select><button class="pri" id="acc-btn">Дать доступ</button></div>
     <div id="acc-list"></div>
   </div>
   <p class="note">Выручка — по сделкам на этапах «Оплачено» и «Отгружено». Конверсия — доля выигранных среди закрытых сделок менеджера.</p>
+  <div class="panel" style="margin-top:18px"><h3>Кто что делает</h3>
+  <p class="muted" style="margin:0">Заказ идёт по цепочке, у каждого шага один ответственный:</p>
+  <ol style="margin:8px 0 0;padding-left:20px;display:grid;gap:4px">
+    <li><b>Менеджер</b> ведёт сделку, выставляет счёт (товар резервируется) и после оплаты передаёт заказ на склад. С этого момента состав заказа заблокирован.</li>
+    <li><b>Завсклад</b> назначает грузчика.</li>
+    <li><b>Грузчик</b> собирает по листу сборки (ячейка → товар → количество) и отмечает «Собрано» или «Недостача».</li>
+    <li><b>Завсклад</b> проверяет и отмечает «Готово к отгрузке» (места, паллеты). Самовывоз он сам выдаёт клиенту.</li>
+    <li><b>Логист</b> указывает машину и водителя и отмечает «Отгружено» (товар списывается), потом «Доставлено».</li>
+  </ol>
+  <p class="note">Вернуть заказ менеджеру может завсклад, с указанием причины. Закупочные цены видят только администратор, РОП и менеджеры; цены прайса меняют администратор и РОП.</p></div>
+</section>
+
+<section id="v-warehouse" hidden>
+  <div class="bar"><h2>Склад</h2><input id="q-wh" type="search" placeholder="Заказ, клиент, товар" aria-label="Поиск заказов"><button id="wh-print">Печать листов сборки</button></div>
+  <div class="ops" id="wh"></div>
+  <div class="grid2" style="margin-top:22px">
+    <div class="panel"><h3>Не хватает под резервы</h3><div id="wh-short"></div></div>
+    <div class="panel"><h3>Ниже минимального остатка</h3><div id="wh-low"></div></div>
+  </div>
+</section>
+
+<section id="v-delivery" hidden>
+  <div class="bar"><h2>Доставка</h2><input id="q-dl" type="search" placeholder="Заказ, клиент, адрес" aria-label="Поиск доставок"></div>
+  <div class="ops" id="dl"></div>
 </section>
 
 <section id="v-assistant" hidden>
@@ -245,7 +293,7 @@ const today=()=>ymd(new Date());
 const fdate=s=>{if(!s)return'';const[y,m,d]=s.split('-');return +d+' '+MON[m-1]+' '+y};
 const dealSum=d=>(d.items||[]).reduce((a,i)=>a+(+i.qty||0)*(+i.price||0),0);
 const mname=id=>S.managers.get(id)?.name||'Не назначен';
-const mgrOpts=SEL=>`${sorted('managers').sort((a,b)=>a.name.localeCompare(b.name,'ru')).map(m=>`<option value="${esc(m.id)}" ${m.id===SEL?'selected':''}>${esc(m.name)}</option>`).join('')}`;
+const mgrOpts=SEL=>`${sorted('managers').filter(m=>['sales','head'].includes(m.dept||'sales')||m.id===SEL).sort((a,b)=>a.name.localeCompare(b.name,'ru')).map(m=>`<option value="${esc(m.id)}" ${m.id===SEL?'selected':''}>${esc(m.name)}</option>`).join('')}`;
 const cname=id=>{const c=S.clients.get(id);return c?(c.company||c.name):'Без клиента'};
 const sorted=col=>[...S[col].values()];
 /* price levels: retail (price), wholesale (priceOpt), dealer (priceDealer); a client gets the level of its priceType */
@@ -263,29 +311,55 @@ const SB_DIRECT='https://kyyknmegwrnixvrabrvd.supabase.co';
 const SB_URL=/vercel\.app$/.test(location.hostname)?location.origin+'/sb':SB_DIRECT,SB_KEY='sb_publishable__MItlRp4TtaqFOtSnxuP-Q_WKEt4RxF';
 if(!window.supabase){document.getElementById('a-msg').textContent='Не загрузилась библиотека входа. Обновите страницу (Ctrl+F5); если не поможет — отключите блокировщик рекламы или VPN.';throw new Error('supabase-js not loaded')}
 const sb=window.supabase.createClient(SB_URL,SB_KEY);
-const FIELDS={categories:['id','name','parentId','sort'],managers:['id','name','role','phone','email'],clients:['id','name','company','phone','email','city','note','managerId','created','priceType'],products:['id','name','sku','size','pack','unit','cost','priceDealer','priceOpt','price','stock','min','categoryId'],deals:['id','title','clientId','managerId','stage','date','note','items','stockOut']};
+const PNUM=['price','priceOpt','priceDealer','stock','min','weight','volume','packQty','palletQty','multiple','maxStock','leadDays'];
+const FIELDS={categories:['id','name','parentId','sort','docs'],managers:['id','name','role','phone','email','dept'],
+  clients:['id','name','company','phone','email','city','address','note','managerId','created','priceType'],
+  // purchase cost is not here: it lives in product_costs, which warehouse roles cannot read
+  products:['id','name','sku','size','pack','unit','priceDealer','priceOpt','price','stock','min','categoryId',
+    'brand','country','photo','material','thread','pressure','temperature','specs','warranty','weight','volume','packQty','palletQty','multiple',
+    'cell','barcode','maxStock','leadDays','supplier','storage','hsCode','related','docs'],
+  deals:['id','title','clientId','managerId','stage','date','note','items','stockOut',
+    'opsStatus','picker','delivery','address','deliveryDate','vehicle','driver','places','pallets','picked','opsNote']};
+const COSTS=new Map();
 const snake=f=>f.replace(/[A-Z]/g,c=>'_'+c.toLowerCase());
-function toRow(col,o){const r={};for(const f of FIELDS[col]){let v=o[f];if(v===undefined)continue;if(v===''&&(/Id$/.test(f)||f==='date'||f==='created'))v=null;r[snake(f)]=v}return r}
-function fromRow(col,r){const o={};for(const f of FIELDS[col]){const v=r[snake(f)];o[f]=v===null?(/Id$/.test(f)?'':v):v}if(col==='products')for(const k of['cost','price','priceOpt','priceDealer','stock','min'])o[k]=+o[k]||0;if(col==='clients')o.priceType=o.priceType||'retail';if(col==='categories')o.sort=+o.sort||0;return o}
+function toRow(col,o){const r={};for(const f of FIELDS[col]){let v=o[f];if(v===undefined)continue;if(v===''&&(/Id$/.test(f)||/date$/i.test(f)||f==='created'))v=null;r[snake(f)]=v}return r}
+function fromRow(col,r){const o={};for(const f of FIELDS[col]){const v=r[snake(f)];o[f]=v===null?(/Id$/.test(f)?'':v):v}if(col==='products'){for(const k of PNUM)o[k]=+o[k]||0;o.related=o.related||[];o.docs=o.docs||[];o.cost=COSTS.get(o.id)||0}if(col==='clients')o.priceType=o.priceType||'retail';if(col==='categories'){o.sort=+o.sort||0;o.docs=o.docs||[]}if(col==='deals'){o.opsStatus=o.opsStatus||'';o.delivery=o.delivery||'delivery';o.picked=o.picked||{};o.history=r.history||[];o.places=+o.places||0;o.pallets=+o.pallets||0}if(col==='managers')o.dept=o.dept||'sales';return o}
 const fail=(what,e)=>{if(e)toast(what+': '+(e.message||e))};
+// a refused write (role rules in the database) must not leave the screen showing a change that did not happen
+async function refetch(col,id){const {data}=await sb.from(col).select('*').eq('id',id).maybeSingle();if(data)S[col].set(id,fromRow(col,data));else S[col].delete(id);render()}
 function save(col,obj){
   S[col].set(obj.id,obj);
-  sb.from(col).upsert(toRow(col,obj)).then(({error})=>fail('Не сохранилось',error));
+  sb.from(col).upsert(toRow(col,obj)).then(async({error})=>{
+    if(error){fail('Не сохранилось',error);refetch(col,obj.id);return}
+    if(col==='products'&&canPrice()&&obj.cost!==undefined&&+obj.cost!==(COSTS.get(obj.id)||0)){
+      const r=await sb.from('product_costs').upsert({product_id:obj.id,cost:+obj.cost||0});if(r.error)fail('Себестоимость не сохранилась',r.error);else COSTS.set(obj.id,+obj.cost||0)}
+  });
   render();
 }
 function remove(col,id){
-  S[col].delete(id);
-  sb.from(col).delete().eq('id',id).then(({error})=>fail('Не удалилось',error));
+  const old=S[col].get(id);S[col].delete(id);
+  sb.from(col).delete().eq('id',id).then(({error})=>{if(error){fail('Не удалилось',error);if(old)refetch(col,id)}});
   render();
 }
 function setStatus(t){$('#status').textContent=t}
-let me=null,isAdmin=false,channel=null,rT=0;
+let me=null,isAdmin=false,channel=null,rT=0,ROLE='';
+/* ---------- roles ---------- */
+const RN={admin:'Администратор',head:'РОП',manager:'Менеджер по продажам',warehouse:'Завсклад',loader:'Грузчик',logistics:'Логист'};
+const DEPT={sales:'Продажи',head:'Руководство продаж',warehouse:'Склад',loader:'Склад (грузчик)',logistics:'Логистика',other:'Другое'};
+const isSales=()=>['admin','head','manager'].includes(ROLE);
+const canPrice=()=>['admin','head'].includes(ROLE);
+const canCatalog=()=>['admin','head','warehouse'].includes(ROLE);
+const ALLV=['overview','pipeline','clients','products','warehouse','delivery','managers','assistant'];
+const ROLE_VIEWS={admin:ALLV,head:ALLV,manager:['overview','pipeline','clients','products','warehouse','delivery','assistant'],
+  warehouse:['warehouse','delivery','products'],loader:['warehouse','products'],logistics:['delivery','warehouse','products','clients']};
+const myViews=()=>ROLE_VIEWS[ROLE]||['products'];
 const USERS=new Map();
 const later=()=>{clearTimeout(rT);rT=setTimeout(render,60)};
 async function loadAll(){
   for(const col of COLS){
     const {data,error}=await sb.from(col).select('*').range(0,9999);
     if(error)throw error;
+    if(col==='products'){COSTS.clear();const c=await sb.from('product_costs').select('*').range(0,99999);for(const r of c.data||[])COSTS.set(r.product_id,+r.cost||0)}
     S[col].clear();for(const r of data)S[col].set(r.id,fromRow(col,r));
   }
   const {data:u}=await sb.from('crm_users').select('*').order('created_at');
@@ -294,8 +368,9 @@ async function loadAll(){
 function subscribe(){
   channel?.unsubscribe();
   channel=sb.channel('crm');
-  for(const t of [...COLS,'crm_users'])channel.on('postgres_changes',{event:'*',schema:'public',table:t},pl=>{
+  for(const t of [...COLS,'crm_users','product_costs'])channel.on('postgres_changes',{event:'*',schema:'public',table:t},pl=>{
     if(t==='crm_users'){if(pl.eventType==='DELETE')USERS.delete(pl.old.email);else USERS.set(pl.new.email,pl.new)}
+    else if(t==='product_costs'){const id=(pl.new||pl.old).product_id;if(pl.eventType==='DELETE')COSTS.delete(id);else COSTS.set(id,+pl.new.cost||0);const pr=S.products.get(id);if(pr)pr.cost=COSTS.get(id)||0}
     else if(pl.eventType==='DELETE')S[t].delete(pl.old.id);else S[t].set(pl.new.id,fromRow(t,pl.new));
     later();
   });
@@ -309,6 +384,7 @@ async function enter(session){
   const {data:ok,error}=await sb.rpc('is_crm_member');
   if(error||!ok){document.body.classList.remove('authed');authMsg('У '+me.email+' нет доступа к CRM. Попросите администратора добавить этот email во вкладке «Менеджеры».',true);return}
   const {data:adm}=await sb.rpc('is_crm_admin');isAdmin=!!adm;
+  const {data:rl}=await sb.rpc('crm_role');ROLE=rl||'manager';applyRole();
   try{await loadAll()}catch(e){toast('Не удалось загрузить данные: '+(e.message||e))}
   mode='db';subscribe();render();
 }
@@ -343,10 +419,9 @@ function delWithUndo(col,obj,label){
 }
 
 /* ---------- stock ---------- */
+// the database moves stock on shipment (whoever ships); here we only mirror it until the realtime update arrives
 function stockMove(items,sign){
-  const agg={};
-  for(const i of items||[])if(i.pid)agg[i.pid]=(agg[i.pid]||0)+(+i.qty||0);
-  for(const[pid,q]of Object.entries(agg)){const p=S.products.get(pid);if(p)save('products',{...p,stock:(+p.stock||0)+sign*q})}
+  for(const i of items||[]){const p=S.products.get(i.pid);if(p)S.products.set(p.id,{...p,stock:(+p.stock||0)+sign*(+i.qty||0)})}
 }
 function saveDeal(nd,old){
   if(old?.stockOut)stockMove(old.items,+1);
@@ -356,16 +431,24 @@ function saveDeal(nd,old){
 }
 
 /* ---------- routing ---------- */
-const VIEWS=['overview','pipeline','clients','products','managers','assistant'];
+const VIEWS=ALLV;
 function route(){
-  const h=location.hash.slice(1);const v=VIEWS.includes(h)?h:'overview';
+  const ok=me?myViews():VIEWS,h=location.hash.slice(1);const v=ok.includes(h)?h:ok[0];
   for(const x of VIEWS)$('#v-'+x).hidden=x!==v;
-  document.querySelectorAll('#nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+v));
+  document.querySelectorAll('#nav a').forEach(a=>{const k=a.getAttribute('href').slice(1);a.hidden=!!me&&!ok.includes(k);a.toggleAttribute('aria-current',k===v)});
+}
+function applyRole(){
+  document.body.dataset.role=ROLE;
+  const show=(sel,on)=>document.querySelectorAll(sel).forEach(x=>x.hidden=!on);
+  show('#add-deal,#add-client,#csv-c,#pl-p',isSales());
+  show('#add-product,#imp-p,#add-manager,#seed,#ov-add-p',canPrice());
+  show('#ov-add-c',isSales());
+  route();
 }
 addEventListener('hashchange',route);route();
 
 /* ---------- render ---------- */
-function render(){rMgrFilter();rOverview();rBoard();rClients();rCats();rProducts();rManagers()}
+function render(){RES=reserved();rMgrFilter();rOverview();rBoard();rClients();rCats();rProducts();rManagers();rWarehouse();rDelivery()}
 let mgrKey='';
 function rMgrFilter(){
   const el=$('#f-mgr'),k=sorted('managers').map(m=>m.id+m.name).join('|');
@@ -376,21 +459,26 @@ function rMgrFilter(){
 function rAccess(){
   $('#acc-add').hidden=!isAdmin;
   const mine=me?.email?.toLowerCase();
-  $('#acc-list').innerHTML=`<table><tbody>${[...USERS.values()].map(u=>`<tr><td>${esc(u.email)}${u.email===mine?' <span class="pill">это вы</span>':''}</td><td>${u.role==='admin'?'Администратор':'Менеджер'}</td><td class="n">${isAdmin&&u.email!==mine?`<button class="sm ghost" data-unacc="${esc(u.email)}">Убрать</button>`:''}</td></tr>`).join('')}</tbody></table>`;
+  $('#acc-list').innerHTML=`<table><tbody>${[...USERS.values()].map(u=>`<tr><td>${esc(u.email)}${u.email===mine?' <span class="pill">это вы</span>':''}${staffName(u.email)!==u.email?`<br><span class="muted">${esc(staffName(u.email))}</span>`:''}</td><td>${esc(RN[u.role]||u.role)}</td><td class="n">${isAdmin&&u.email!==mine?`<button class="sm ghost" data-unacc="${esc(u.email)}">Убрать</button>`:''}</td></tr>`).join('')}</tbody></table>`;
 }
 function rManagers(){
   rAccess();
-  const deals=sorted('deals'),list=sorted('managers').sort((a,b)=>a.name.localeCompare(b.name,'ru'));
-  if(!list.length){$('#managers').innerHTML='<div class="empty">Менеджеров пока нет — нажмите «Новый менеджер»</div>';return}
-  $('#managers').innerHTML=`<table class="stack"><thead><tr><th>Менеджер</th><th>Контакт</th><th class="n">Клиентов</th><th class="n">В работе</th><th class="n">Выручка</th><th class="n">Конверсия</th></tr></thead><tbody>${list.map(m=>{
+  const deals=sorted('deals'),order=['head','sales','warehouse','loader','logistics','other'];
+  const list=sorted('managers').sort((a,b)=>order.indexOf(a.dept)-order.indexOf(b.dept)||a.name.localeCompare(b.name,'ru'));
+  if(!list.length){$('#managers').innerHTML='<div class="empty">Сотрудников пока нет — нажмите «Новый сотрудник»</div>';return}
+  const login=m=>{const u=m.email&&USERS.get(m.email.toLowerCase());return u?`<span class="st ready">вход: ${esc(RN[u.role]||u.role)}</span>`:'<span class="st">нет входа</span>'};
+  $('#managers').innerHTML=`<table class="stack"><thead><tr><th>Сотрудник</th><th>Отдел</th><th>Контакт</th><th class="n">Клиентов</th><th class="n">В работе</th><th class="n">Выручка</th><th class="n">Конверсия</th></tr></thead><tbody>${list.map(m=>{
+    const sales=['sales','head'].includes(m.dept);
     const ds=deals.filter(d=>d.managerId===m.id),open=ds.filter(d=>OPEN.includes(d.stage)),won=ds.filter(d=>WON.includes(d.stage)),closed=won.length+ds.filter(d=>d.stage==='lost').length;
-    return `<tr class="click" data-m="${esc(m.id)}"><td><b>${esc(m.name)}</b>${m.role?`<br><span class="muted">${esc(m.role)}</span>`:''}</td><td>${esc(m.phone)}${m.email?`<br><span class="muted">${esc(m.email)}</span>`:''}</td><td class="n">${sorted('clients').filter(c=>c.managerId===m.id).length}</td><td class="n">${open.length} · ${money(open.reduce((a,d)=>a+dealSum(d),0))}</td><td class="n">${money(won.reduce((a,d)=>a+dealSum(d),0))}</td><td class="n">${closed?Math.round(won.length/closed*100)+'%':'—'}</td></tr>`}).join('')}</tbody></table>`;
+    return `<tr class="click" data-m="${esc(m.id)}"><td><b>${esc(m.name)}</b>${m.role?`<br><span class="muted">${esc(m.role)}</span>`:''}</td><td>${esc(DEPT[m.dept]||'')}<br>${login(m)}</td><td>${esc(m.phone)}${m.email?`<br><span class="muted">${esc(m.email)}</span>`:''}</td>${sales?`<td class="n">${sorted('clients').filter(c=>c.managerId===m.id).length}</td><td class="n">${open.length} · ${money(open.reduce((a,d)=>a+dealSum(d),0))}</td><td class="n">${money(won.reduce((a,d)=>a+dealSum(d),0))}</td><td class="n">${closed?Math.round(won.length/closed*100)+'%':'—'}</td>`:'<td></td><td></td><td></td><td></td>'}</tr>`}).join('')}</tbody></table>`;
 }
 function editManager(id){
-  const m=S.managers.get(id)||{};
-  open(`<h2>${id?'Менеджер':'Новый менеджер'}</h2><div class="f2">${field('m-name','Имя и фамилия',m.name,'text','required')}${field('m-role','Должность',m.role)}${field('m-phone','Телефон',m.phone,'tel')}${field('m-email','Эл. почта',m.email,'email')}</div>${foot(!!id)}`,
-  ()=>{save('managers',{...m,id:m.id||uid(),name:val('m-name'),role:val('m-role'),phone:val('m-phone'),email:val('m-email')})},
-  ()=>delWithUndo('managers',m,'Менеджер'));
+  const m=S.managers.get(id)||{dept:'sales'};const ro=!canPrice();
+  open(`<h2>${id?'Сотрудник':'Новый сотрудник'}</h2><fieldset ${ro?'disabled':''}><div class="f2">${field('m-name','Имя и фамилия',m.name,'text','required')}${field('m-role','Должность',m.role)}
+  <label>Отдел<select id="m-dept">${Object.entries(DEPT).map(([k,n])=>`<option value="${k}" ${k===m.dept?'selected':''}>${n}</option>`).join('')}</select></label>${field('m-phone','Телефон',m.phone,'tel')}${field('m-email','Эл. почта (для входа)',m.email,'email')}</div></fieldset>
+  <p class="note" style="margin:0">Чтобы сотрудник вошёл в CRM, администратор добавляет этот email в «Доступ к CRM» с нужной ролью, а сотрудник регистрируется с тем же email. Грузчику так же назначаются заказы на сборку.</p>${ro?'<div class="dfoot"><button type="button" id="f-cancel">Закрыть</button></div>':foot(!!id)}`,
+  ()=>{save('managers',{...m,id:m.id||uid(),name:val('m-name'),role:val('m-role'),dept:$('#m-dept').value,phone:val('m-phone'),email:val('m-email').toLowerCase()})},
+  ()=>delWithUndo('managers',m,'Сотрудник'));
 }
 
 function bars(el,rows,max,cls){
@@ -437,11 +525,14 @@ function rBoard(){
   $('#board').innerHTML=STAGES.map(([k,n],i)=>{
     const ds=deals.filter(d=>d.stage===k);
     return `<div class="col${WON.includes(k)?' won-c':''}" data-stage="${k}"><header><b>${n}</b><span>${ds.length} · ${money(ds.reduce((a,d)=>a+dealSum(d),0))}</span></header>
-    ${ds.map(d=>`<div class="deal" draggable="true" data-d="${esc(d.id)}" tabindex="0"><span class="t">${esc(d.title||'Сделка')}</span><span class="muted">${esc(cname(d.clientId))}</span><span style="font-size:14px;color:var(--slate)">${esc(mname(d.managerId))}</span><span class="sum">${money(dealSum(d))}</span><span class="muted" style="font-size:13px">${fdate(d.date)}${(d.items||[]).length?' · '+d.items.length+' поз.':''}</span>
+    ${ds.map(d=>`<div class="deal" draggable="true" data-d="${esc(d.id)}" tabindex="0"><span class="t">${esc(d.title||'Сделка')}</span><span class="muted">${esc(cname(d.clientId))}</span>${d.opsStatus?stBadge(d.opsStatus):""}<span style="font-size:14px;color:var(--slate)">${esc(mname(d.managerId))}</span><span class="sum">${money(dealSum(d))}</span><span class="muted" style="font-size:13px">${fdate(d.date)}${(d.items||[]).length?' · '+d.items.length+' поз.':''}</span>
     <div class="acts"><button class="sm ghost" data-mv="-1" ${i===0?'disabled':''} aria-label="На этап назад">←</button><button class="sm ghost" data-mv="1" ${i===STAGES.length-1?'disabled':''} aria-label="На этап вперёд">→</button></div></div>`).join('')||'<div class="muted" style="font-size:14px">Пусто</div>'}</div>`}).join('');
 }
-function moveDeal(id,stage){const d=S.deals.get(id);if(!d||d.stage===stage)return;saveDeal({...d,stage},d);toast('«'+(d.title||'Сделка')+'» → '+SN[stage],()=>{const n=S.deals.get(id);if(n)saveDeal({...n,stage:d.stage},n)})}
-
+function moveDeal(id,stage){const d=S.deals.get(id);if(!d||d.stage===stage)return;
+  if(!isSales()){toast('Этап сделки меняет менеджер');return}
+  if(ROLE!=='admin'){if(d.opsStatus){toast('Заказ на складе: «'+ON[d.opsStatus]+'». Этап поменяется сам после отгрузки');return}
+    if(stage==='shipped'||d.stage==='shipped'){toast('Отгрузку отмечают склад и логист — передайте заказ на склад из карточки сделки');return}}
+  saveDeal({...d,stage},d);toast('«'+(d.title||'Сделка')+'» → '+SN[stage],()=>{const n=S.deals.get(id);if(n)saveDeal({...n,stage:d.stage},n)})}
 function rClients(){
   const q=$('#q-clients').value.trim().toLowerCase();
   const deals=sorted('deals');
@@ -489,12 +580,15 @@ $('#cats').addEventListener('click',e=>{
 });
 function rProducts(){
   const q=$('#q-products').value.trim().toLowerCase();
-  const list=sorted('products').filter(p=>inCat(p,q?'':curCat)&&(!q||(p.name+' '+(p.sku||'')).toLowerCase().includes(q))).sort((a,b)=>a.name.localeCompare(b.name,'ru'));
-  if(!list.length){$('#products').innerHTML=`<div class="empty">${S.products.size?(q?'Ничего не найдено':'В этой группе нет товаров'):'Товаров пока нет — нажмите «Новый товар» или «Импорт»'}</div>`;return}
-  const showG=curCat===''||!!q||kids(curCat).length>0;
-  $('#products').innerHTML=`<table class="stack"><thead><tr><th>Товар</th>${showG?'<th>Группа</th>':''}<th>Размер</th><th class="n">Закупка</th><th class="n">Дилер</th><th class="n">Опт</th><th class="n">Розница</th><th class="n">Остаток</th></tr></thead><tbody>${list.map(p=>{
-    const lo=(+p.stock||0)<=(+p.min||0),pm=v=>+v?money(v):'<span class="muted">—</span>';
-    return `<tr class="click" data-p="${esc(p.id)}"><td><b>${esc(p.name)}</b>${p.sku?`<br><span class="muted">${esc(p.sku)}</span>`:''}</td>${showG?`<td class="muted">${esc(catPath(p.categoryId))}</td>`:''}<td>${esc(p.size)}${p.pack?`<br><span class="muted">${esc(p.pack)}</span>`:''}</td><td class="n muted">${pm(p.cost)}</td><td class="n">${pm(p.priceDealer)}</td><td class="n">${pm(p.priceOpt)}</td><td class="n">${pm(p.price)}</td><td class="n${lo?' low':''}">${num(p.stock)} ${esc(p.unit||'шт')}</td></tr>`}).join('')}</tbody></table>`;
+  const list=sorted('products').filter(p=>inCat(p,q?'':curCat)&&(!q||[p.name,p.sku,p.barcode,p.brand,p.cell].join(' ').toLowerCase().includes(q))).sort((a,b)=>a.name.localeCompare(b.name,'ru'));
+  if(!list.length){$('#products').innerHTML=`<div class="empty">${S.products.size?(q?'Ничего не найдено':'В этой группе нет товаров'):'Товаров пока нет'+(canPrice()?' — нажмите «Новый товар» или «Импорт»':'')}</div>`;return}
+  const showG=curCat===''||!!q||kids(curCat).length>0,pm=v=>+v?money(v):'<span class="muted">—</span>';
+  const head=p=>`<td><b>${esc(p.name)}</b>${p.brand||p.sku?`<br><span class="muted">${esc([p.brand,p.sku].filter(Boolean).join(' · '))}</span>`:''}</td>${showG?`<td class="muted">${esc(catPath(p.categoryId))}</td>`:''}<td>${esc(p.size)}${p.pack?`<br><span class="muted">${esc(p.pack)}</span>`:''}</td>`;
+  const fr=p=>{const f=free(p);return `<td class="n${f<=0?' low':''}">${num(f)} ${esc(p.unit||'шт')}${RES[p.id]?`<br><span class="muted">резерв ${num(RES[p.id])}</span>`:''}</td>`};
+  if(isSales())$('#products').innerHTML=`<table class="stack"><thead><tr><th>Товар</th>${showG?'<th>Группа</th>':''}<th>Размер</th><th class="n">Себест.</th><th class="n">Дилер</th><th class="n">Опт</th><th class="n">Розница</th><th class="n">Свободно</th></tr></thead><tbody>${list.map(p=>
+    `<tr class="click" data-p="${esc(p.id)}">${head(p)}<td class="n muted">${p.cost?money(p.cost):p.priceDealer?'≈'+money(costOf(p)):'—'}</td><td class="n">${pm(p.priceDealer)}</td><td class="n">${pm(p.priceOpt)}</td><td class="n">${pm(p.price)}</td>${fr(p)}</tr>`).join('')}</tbody></table>`;
+  else $('#products').innerHTML=`<table class="stack"><thead><tr><th>Товар</th>${showG?'<th>Группа</th>':''}<th>Размер</th><th>Ячейка</th><th class="n">Остаток</th><th class="n">Свободно</th><th class="n">Вес</th></tr></thead><tbody>${list.map(p=>
+    `<tr class="click" data-p="${esc(p.id)}">${head(p)}<td><b>${esc(p.cell||'—')}</b></td><td class="n">${num(p.stock)} ${esc(p.unit||'шт')}</td>${fr(p)}<td class="n">${p.weight?kg(p.weight):'—'}</td></tr>`).join('')}</tbody></table>`;
 }
 
 /* ---------- dialogs ---------- */
@@ -516,49 +610,293 @@ const val=id=>$('#'+id).value.trim();
 
 function editClient(id){
   const c=S.clients.get(id)||{};
-  open(`<h2>${id?'Клиент':'Новый клиент'}</h2><div class="f2">${field('c-name','Контактное лицо',c.name,'text','required')}${field('c-company','Компания',c.company)}${field('c-phone','Телефон',c.phone,'tel')}${field('c-email','Эл. почта',c.email,'email')}${field('c-city','Город',c.city)}<label>Ответственный менеджер<select id="c-mgr"><option value="">— не назначен —</option>${mgrOpts(c.managerId)}</select></label><label>Тип цены<select id="c-pt">${Object.entries(PT).map(([k,n])=>`<option value="${k}" ${k===(c.priceType||'retail')?'selected':''}>${n}</option>`).join('')}</select></label></div><label>Заметки<textarea id="c-note">${esc(c.note)}</textarea></label>${foot(!!id)}`,
-  ()=>{save('clients',{...c,id:c.id||uid(),name:val('c-name'),company:val('c-company'),phone:val('c-phone'),email:val('c-email'),city:val('c-city'),managerId:$('#c-mgr').value,priceType:$('#c-pt').value,note:val('c-note'),created:c.created||today()})},
+  open(`<h2>${id?'Клиент':'Новый клиент'}</h2><div class="f2">${field('c-name','Контактное лицо',c.name,'text','required')}${field('c-company','Компания',c.company)}${field('c-phone','Телефон',c.phone,'tel')}${field('c-email','Эл. почта',c.email,'email')}${field('c-city','Город',c.city)}${field('c-addr','Адрес доставки',c.address,'text','placeholder="улица, дом, склад клиента"')}<label>Ответственный менеджер<select id="c-mgr"><option value="">— не назначен —</option>${mgrOpts(c.managerId)}</select></label><label>Тип цены<select id="c-pt">${Object.entries(PT).map(([k,n])=>`<option value="${k}" ${k===(c.priceType||'retail')?'selected':''}>${n}</option>`).join('')}</select></label></div><label>Заметки<textarea id="c-note">${esc(c.note)}</textarea></label>${foot(!!id)}`,
+  ()=>{save('clients',{...c,id:c.id||uid(),name:val('c-name'),company:val('c-company'),phone:val('c-phone'),email:val('c-email'),city:val('c-city'),address:val('c-addr'),managerId:$('#c-mgr').value,priceType:$('#c-pt').value,note:val('c-note'),created:c.created||today()})},
   ()=>delWithUndo('clients',c,'Клиент'));
 }
 function editProduct(id){
-  const p=S.products.get(id)||{unit:'шт',min:5,categoryId:curCat==='-'?'':curCat};
-  open(`<h2>${id?'Товар':'Новый товар'}</h2><div class="f2">${field('p-name','Название',p.name,'text','required')}<label>Группа<select id="p-cat"><option value="">— без группы —</option>${catOpts(p.categoryId)}</select></label>${field('p-sku','Артикул',p.sku)}${field('p-size','Диаметр / размер',p.size,'text','placeholder="DN15, 1/2&quot;, 20 мм, 500/80"')}${field('p-pack','Упаковка',p.pack,'text','placeholder="200 м/бухта"')}${field('p-unit','Ед. изм.',p.unit)}${field('p-cost','Закупочная цена',p.cost,'number','min="0" step="any" inputmode="decimal"')}</div>
-  <div class="bar" style="margin:4px 0 0"><h3 style="flex:1;margin:0">Цены для клиентов</h3><button type="button" class="sm" id="p-calc">Рассчитать от закупки</button></div>
-  <div class="f2">${field('p-dealer','Дилерская',p.priceDealer||'','number','min="0" step="any" inputmode="decimal"')}${field('p-opt','Оптовая',p.priceOpt||'','number','min="0" step="any" inputmode="decimal"')}${field('p-price','Розничная',p.price||'','number','min="0" step="any" inputmode="decimal"')}</div>
-  <p class="note" id="p-mk" style="margin:0"></p>
-  <div class="f2">${field('p-stock','Остаток',p.stock??0,'number','step="any"')}${field('p-min','Минимальный остаток',p.min,'number','min="0" step="any"')}</div>${foot(!!id)}`,
-  ()=>{save('products',{...p,id:p.id||uid(),name:val('p-name'),sku:val('p-sku'),unit:val('p-unit')||'шт',size:val('p-size'),pack:val('p-pack'),cost:+val('p-cost')||0,priceDealer:+val('p-dealer')||0,priceOpt:+val('p-opt')||0,price:+val('p-price')||0,stock:+val('p-stock')||0,min:+val('p-min')||0,categoryId:$('#p-cat').value})},
+  const p0=S.products.get(id);
+  const p={unit:'шт',min:5,categoryId:curCat==='-'?'':curCat,related:[],docs:[],...(p0||{})};p.id=p.id||uid();
+  const ed=canCatalog(),pr=canPrice(),cost=p.cost||'',M=markups();
+  const tabs=[['main','Основное'],['tech','Характеристики'],...(isSales()?[['price','Цены']]:[]),['stock','Склад'],['log','Логистика'],['docs','Документы']];
+  const ta=(id,l,v,ph='')=>`<label>${l}<textarea id="${id}" placeholder="${esc(ph)}">${esc(v)}</textarea></label>`;
+  open(`<h2>${p0?esc(p.name):'Новый товар'}</h2>
+  <div class="dtabs" id="p-tabs">${tabs.map(([k,n],i)=>`<button type="button" data-tab="${k}" class="${i?'':'on'}">${n}</button>`).join('')}</div>
+  <fieldset ${ed?'':'disabled'}>
+  <div class="tabp" data-p="main"><div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap"><img class="thumb" id="p-img" alt="Фото товара" hidden>
+    <div style="flex:1;min-width:240px" class="f2">${field('p-name','Название',p.name,'text','required')}<label>Группа<select id="p-cat"><option value="">— без группы —</option>${catOpts(p.categoryId)}</select></label></div></div>
+    <div class="f2">${field('p-brand','Бренд',p.brand)}${field('p-country','Страна производства',p.country)}${field('p-sku','Артикул',p.sku)}${field('p-barcode','Штрихкод',p.barcode)}${field('p-size','Диаметр / размер',p.size,'text','placeholder="DN15, 1/2&quot;, 20 мм"')}${field('p-pack','Упаковка',p.pack,'text','placeholder="200 м/бухта"')}${field('p-unit','Ед. изм.',p.unit)}${field('p-warranty','Гарантия',p.warranty,'text','placeholder="5 лет"')}</div>
+    ${ed?'<label>Фото товара<input id="p-photo" type="file" accept="image/*"></label>':''}</div>
+  <div class="tabp" data-p="tech" hidden><div class="f2">${field('p-material','Материал',p.material,'text','placeholder="латунь, PE-Xa, чугун"')}${field('p-thread','Резьба / присоединение',p.thread,'text','placeholder="ВР-ВР 1/2&quot;, обжим, пресс"')}${field('p-pressure','Давление',p.pressure,'text','placeholder="PN16, 10 бар"')}${field('p-temp','Температура',p.temperature,'text','placeholder="до 95 °C"')}</div>
+    ${ta('p-specs','Прочие характеристики',p.specs,'Назначение, особенности, комплектация')}
+    <div><b style="font-size:15px">Подходящие фитинги и сопутствующие товары</b><p class="note" style="margin:2px 0 6px">Менеджер добавит их в сделку одной кнопкой.</p><div class="chips" id="p-rel"></div>
+    ${ed?'<input id="p-rel-q" list="p-rel-l" placeholder="Начните вводить название и выберите из списка"><datalist id="p-rel-l"></datalist>':''}</div></div>
+  ${isSales()?`<div class="tabp" data-p="price" hidden><fieldset ${pr?'':'disabled'}><div class="f2">${field('p-cost','Себестоимость',cost,'number','min="0" step="any" inputmode="decimal" placeholder="'+(p.priceDealer?'≈ '+num(costOf(p))+' (дилер − 15%)':'')+'"')}</div>
+    <div class="bar" style="margin:4px 0 0"><h3 style="flex:1;margin:0">Цены для клиентов</h3>${pr?'<button type="button" class="sm" id="p-calc">Рассчитать от себестоимости</button>':''}</div>
+    <div class="f2">${field('p-dealer','Дилерская',p.priceDealer||'','number','min="0" step="any" inputmode="decimal"')}${field('p-opt','Оптовая',p.priceOpt||'','number','min="0" step="any" inputmode="decimal"')}${field('p-price','Розничная',p.price||'','number','min="0" step="any" inputmode="decimal"')}</div></fieldset>
+    <p class="note" style="margin:0">Нижняя граница для менеджера — самая низкая из трёх цен${floorPrice(p)?': '+money(floorPrice(p)):''}. Если себестоимость не указана, считаем её как дилерская цена − 15% (валовая маржа 15% от дилерской).${pr?'':' Цены меняют администратор и РОП.'}</p></div>`:''}
+  <div class="tabp" data-p="stock" hidden><div class="f2">${field('p-stock','Остаток',p.stock??0,'number','step="any"')}<label>Резерв / свободно<input value="${num(RES[p.id]||0)} / ${num(free(p))}" disabled></label>${field('p-min','Минимальный остаток',p.min,'number','min="0" step="any"')}${field('p-max','Максимальный остаток',p.maxStock||'','number','min="0" step="any"')}${field('p-cell','Ячейка на складе',p.cell,'text','placeholder="A-03-2"')}${field('p-mult','Кратность продажи',p.multiple||'','number','min="0" step="any" placeholder="200 — продаём бухтами по 200"')}${field('p-lead','Срок поставки под заказ, дней',p.leadDays||'','number','min="0" step="1"')}</div>
+    ${ta('p-storage','Условия хранения',p.storage,'Беречь от солнца, хранить при температуре от …')}</div>
+  <div class="tabp" data-p="log" hidden><div class="f2">${field('p-weight','Вес единицы, кг',p.weight||'','number','min="0" step="any"')}${field('p-volume','Объём единицы, м³',p.volume||'','number','min="0" step="any"')}${field('p-packqty','Единиц в упаковке',p.packQty||'','number','min="0" step="any"')}${field('p-palqty','Единиц на паллете',p.palletQty||'','number','min="0" step="any"')}${field('p-supplier','Поставщик',p.supplier)}${field('p-hs','Код ТН ВЭД',p.hsCode)}</div></div>
+  </fieldset>
+  <div class="tabp" data-p="docs" hidden><div class="docs" id="p-docs"></div>
+    ${ed?`<div class="f2" style="margin-top:8px"><label>Вид документа<select id="p-dkind"><option>Паспорт</option><option>Сертификат</option><option>Гарантийный талон</option><option>Инструкция</option><option>Другое</option></select></label><label>Файл (PDF или фото)<input id="p-dfile" type="file" accept=".pdf,image/*"></label></div>
+    ${p.categoryId?`<label style="display:flex;flex-direction:row;gap:8px;align-items:center"><input type="checkbox" id="p-dgroup" style="width:auto"> Для всей группы «${esc(catPath(p.categoryId))}»</label>`:''}`:''}
+    <p class="note" style="margin:0">Официальные паспорта, сертификаты и гарантийные талоны выдаёт производитель или поставщик — загрузите их сюда. Кнопка «Паспорт» собирает информационный лист из данных CRM.</p></div>
+  <div class="dfoot">${p0&&pr?'<button type="button" class="del ghost" id="f-del">Удалить</button>':''}<button type="button" id="p-pass">Паспорт</button><button type="button" id="f-cancel">${ed?'Отмена':'Закрыть'}</button>${ed?'<button class="pri" type="button" id="f-save">Сохранить</button>':''}</div>`,
+  ed?()=>{const o={...p,name:val('p-name'),categoryId:$('#p-cat').value,brand:val('p-brand'),country:val('p-country'),sku:val('p-sku'),barcode:val('p-barcode'),size:val('p-size'),pack:val('p-pack'),unit:val('p-unit')||'шт',warranty:val('p-warranty'),
+      material:val('p-material'),thread:val('p-thread'),pressure:val('p-pressure'),temperature:val('p-temp'),specs:val('p-specs'),related:p.related,docs:p.docs,photo:p.photo||'',
+      stock:+val('p-stock')||0,min:+val('p-min')||0,maxStock:+val('p-max')||0,cell:val('p-cell'),multiple:+val('p-mult')||0,leadDays:+val('p-lead')||0,storage:val('p-storage'),
+      weight:+val('p-weight')||0,volume:+val('p-volume')||0,packQty:+val('p-packqty')||0,palletQty:+val('p-palqty')||0,supplier:val('p-supplier'),hsCode:val('p-hs')};
+    if(pr){o.cost=+val('p-cost')||0;o.priceDealer=+val('p-dealer')||0;o.priceOpt=+val('p-opt')||0;o.price=+val('p-price')||0}
+    if(!p0&&!pr){toast('Новые товары заводят администратор и РОП');return false}
+    save('products',o)}:null,
   ()=>delWithUndo('products',p,'Товар'));
-  const M=markups();$('#p-mk').textContent=`Наценки от закупки: дилер +${M.dealer}%, опт +${M.opt}%, розница +${M.retail}%. Меняются в «Импорт» и «Прайс-лист».`;
-  $('#p-calc').onclick=()=>{const c=+val('p-cost');if(!c){toast('Сначала укажите закупочную цену');$('#p-cost').focus();return}
+  $('#p-tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(!b)return;frm.querySelectorAll('#p-tabs button').forEach(x=>x.classList.toggle('on',x===b));frm.querySelectorAll('.tabp').forEach(x=>x.hidden=x.dataset.p!==b.dataset.tab)};
+  const showImg=async()=>{const im=$('#p-img');if(!p.photo){im.hidden=true;return}const u=await fileUrl(p.photo);if(u){im.src=u;im.hidden=false}};showImg();
+  if($('#p-photo'))$('#p-photo').onchange=async e=>{const f=e.target.files[0];if(!f)return;const path=await upload(`products/${p.id}/photo-${Date.now()}-${safeName(f.name)}`,f);if(path){p.photo=path;showImg();toast('Фото загружено — нажмите «Сохранить»')}};
+  const rRel=()=>{$('#p-rel').innerHTML=p.related.map(rid=>{const r=S.products.get(rid);return r?`<span class="chip">${esc(r.name)}${r.size?' '+esc(r.size):''}${ed?`<button type="button" data-unrel="${esc(rid)}" aria-label="Убрать">✕</button>`:''}</span>`:''}).join('')||'<span class="muted" style="font-size:14px">Не указаны</span>'};rRel();
+  $('#p-rel').onclick=e=>{const b=e.target.closest('[data-unrel]');if(b){p.related=p.related.filter(x=>x!==b.dataset.unrel);rRel()}};
+  if($('#p-rel-q')){const lbl=r=>r.name+(r.size?' · '+r.size:'')+(r.sku?' · '+r.sku:'');
+    $('#p-rel-q').oninput=e=>{const q=e.target.value.toLowerCase();const hit=sorted('products').find(r=>lbl(r).toLowerCase()===q);
+      if(hit&&hit.id!==p.id){if(!p.related.includes(hit.id))p.related=[...p.related,hit.id];e.target.value='';rRel();return}
+      $('#p-rel-l').innerHTML=q.length<2?'':sorted('products').filter(r=>r.id!==p.id&&lbl(r).toLowerCase().includes(q)).slice(0,30).map(r=>`<option value="${esc(lbl(r))}">`).join('')}}
+  const rDocs=()=>{const own=p.docs.map((d,i)=>({...d,own:i})),grp=groupDocs(p.categoryId);
+    $('#p-docs').innerHTML=[...own,...grp].map(d=>`<div class="d"><span><b>${esc(d.kind)}</b> · ${esc(d.name)}${d.own===undefined?` <span class="muted">(группа «${esc(d.group)}»)</span>`:''}</span><span><button type="button" class="sm" data-dopen="${esc(d.path)}">Открыть</button>${ed&&d.own!==undefined?` <button type="button" class="sm ghost" data-ddel="${d.own}">Убрать</button>`:''}</span></div>`).join('')||'<p class="muted" style="margin:0">Документов пока нет</p>'};rDocs();
+  $('#p-docs').onclick=async e=>{const o=e.target.closest('[data-dopen]');if(o){const u=await fileUrl(o.dataset.dopen);if(u)window.open(u,'_blank','noopener')}
+    const d=e.target.closest('[data-ddel]');if(d){p.docs=p.docs.filter((_,i)=>i!==+d.dataset.ddel);rDocs();toast('Документ убран — нажмите «Сохранить»')}};
+  if($('#p-dfile'))$('#p-dfile').onchange=async e=>{const f=e.target.files[0];if(!f)return;const kind=$('#p-dkind').value,forGroup=$('#p-dgroup')?.checked;
+    const path=await upload(`${forGroup?'groups/'+p.categoryId:'products/'+p.id}/docs/${Date.now()}-${safeName(f.name)}`,f);if(!path)return;e.target.value='';
+    const doc={kind,name:f.name,path};
+    if(forGroup){const c=S.categories.get(p.categoryId);if(!canPrice()){toast('Документы группы добавляют администратор и РОП');return}save('categories',{...c,docs:[...(c.docs||[]),doc]});toast('Документ добавлен всей группе')}
+    else{p.docs=[...p.docs,doc];toast('Документ загружен — нажмите «Сохранить»')}rDocs()};
+  $('#p-pass').onclick=()=>passport(p0?{...p,...S.products.get(p.id),related:p.related,docs:p.docs,photo:p.photo}:p);
+  if($('#p-calc'))$('#p-calc').onclick=()=>{const c=+val('p-cost');if(!c){toast('Сначала укажите себестоимость');$('#p-cost').focus();return}
     $('#p-dealer').value=fromCost(c,M.dealer);$('#p-opt').value=fromCost(c,M.opt);$('#p-price').value=fromCost(c,M.retail)};
 }
 function editDeal(id,stage){
   const fm0=$('#f-mgr').value;
-  const d=S.deals.get(id)||{stage:stage||'lead',date:today(),items:[],managerId:fm0&&fm0!=='-'?fm0:''};
+  const d=S.deals.get(id)||{stage:stage||'lead',date:today(),items:[],managerId:fm0&&fm0!=='-'?fm0:'',opsStatus:'',delivery:'delivery',history:[]};
+  // an order on the warehouse is frozen for sales: the warehouse picks exactly what was handed over
+  const lock=!!d.opsStatus&&ROLE!=='admin',ro=lock||!isSales();
   const prods=sorted('products').sort((a,b)=>a.name.localeCompare(b.name,'ru'));
   const clients=sorted('clients').sort((a,b)=>(a.company||a.name).localeCompare(b.company||b.name,'ru'));
-  const itemRow=i=>`<div class="item"><select class="i-p" aria-label="Товар"><option value="">— товар —</option>${prods.map(p=>`<option value="${esc(p.id)}" ${p.id===i.pid?'selected':''}>${esc(p.name)}${p.size?' '+esc(p.size):''} (${num(p.stock)})</option>`).join('')}</select><input class="i-q" type="number" min="0" step="any" value="${esc(i.qty??1)}" aria-label="Количество"><input class="i-pr" type="number" min="0" step="any" value="${esc(i.price??'')}" aria-label="Цена"><button type="button" class="ghost i-x" aria-label="Убрать позицию">✕</button></div>`;
-  open(`<h2>${id?'Сделка':'Новая сделка'}</h2><div class="f2">${field('d-title','Название',d.title,'text','required placeholder="Например, поставка в магазин"')}
-  <label>Клиент<select id="d-client"><option value="">— без клиента —</option>${clients.map(c=>`<option value="${esc(c.id)}" ${c.id===d.clientId?'selected':''}>${esc(c.company||c.name)}</option>`).join('')}</select></label>
-  <label>Этап<select id="d-stage">${STAGES.map(([k,n])=>`<option value="${k}" ${k===d.stage?'selected':''}>${n}</option>`).join('')}</select></label>${field('d-date','Дата',d.date,'date')}<label>Ответственный менеджер<select id="d-mgr"><option value="">— не назначен —</option>${mgrOpts(d.managerId)}</select></label></div>
-  <div><div class="bar" style="margin:0 0 8px"><h3 style="flex:1">Позиции</h3><button type="button" class="sm" id="d-add">+ Позиция</button></div><div class="items" id="d-items">${(d.items.length?d.items:[{}]).map(itemRow).join('')}</div>${prods.length?'':'<p class="note">Сначала добавьте товары в разделе «Товары и склад».</p>'}</div>
-  <div class="tot" id="d-tot"></div><label>Заметки<textarea id="d-note">${esc(d.note)}</textarea></label>${foot(!!id)}`,
-  ()=>{
-    const items=[...frm.querySelectorAll('.item')].map(r=>({pid:r.querySelector('.i-p').value,qty:+r.querySelector('.i-q').value||0,price:+r.querySelector('.i-pr').value||0})).filter(i=>i.pid&&i.qty);
-    saveDeal({...d,id:d.id||uid(),title:val('d-title'),clientId:$('#d-client').value,managerId:$('#d-mgr').value,stage:$('#d-stage').value,date:val('d-date')||today(),note:val('d-note'),items},id?d:null);
-  },()=>delWithUndo('deals',d,'Сделка'));
-  const recalc=()=>{let s=0;frm.querySelectorAll('.item').forEach(r=>s+=(+r.querySelector('.i-q').value||0)*(+r.querySelector('.i-pr').value||0));$('#d-tot').textContent='Итого: '+money(s)};
-  $('#d-client').addEventListener('change',e=>{const c=S.clients.get(e.target.value);if(c?.managerId&&!$('#d-mgr').value)$('#d-mgr').value=c.managerId;
+  const dis=ro?'disabled':'';
+  const itemRow=i=>`<div class="item"><select class="i-p" aria-label="Товар" ${dis}><option value="">— товар —</option>${prods.map(p=>`<option value="${esc(p.id)}" ${p.id===i.pid?'selected':''}>${esc(p.name)}${p.size?' '+esc(p.size):''} (своб. ${num(free(p))})</option>`).join('')}</select><input class="i-q" type="number" min="0" step="any" value="${esc(i.qty??1)}" aria-label="Количество" ${dis}><input class="i-pr" type="number" min="0" step="any" value="${esc(i.price??'')}" aria-label="Цена" ${dis}><button type="button" class="ghost i-x" aria-label="Убрать позицию" ${dis}>✕</button><div class="warn i-w" hidden></div></div>`;
+  const cl=S.clients.get(d.clientId);
+  const acts=id?opsActions(d).filter(a=>a[0]==='to_pick'||(a[0]===''&&d.opsStatus==='to_pick')):[];
+  open(`<h2>${id?'Сделка':'Новая сделка'} ${stBadge(d.opsStatus)}</h2>
+  ${lock?`<p class="note">Заказ на складе («${ON[d.opsStatus]}») — позиции менять нельзя.${d.opsStatus==='to_pick'?' Пока сборка не началась, его можно отозвать.':' Чтобы что-то изменить, попросите завсклада вернуть заказ.'}</p>`:''}
+  ${d.opsNote&&!d.opsStatus?`<p class="note">Склад вернул заказ: ${esc(d.opsNote)}</p>`:''}
+  <div class="f2">${field('d-title','Название',d.title,'text','required placeholder="Например, поставка в магазин" '+dis)}
+  <label>Клиент<select id="d-client" ${dis}><option value="">— без клиента —</option>${clients.map(c=>`<option value="${esc(c.id)}" ${c.id===d.clientId?'selected':''}>${esc(c.company||c.name)}</option>`).join('')}</select></label>
+  <label>Этап<select id="d-stage" ${dis}>${STAGES.map(([k,n])=>`<option value="${k}" ${k===d.stage?'selected':''} ${k==='shipped'&&ROLE!=='admin'&&d.stage!=='shipped'?'disabled':''}>${n}${k==='shipped'&&ROLE!=='admin'?' (ставит склад)':''}</option>`).join('')}</select></label>${field('d-date','Дата',d.date,'date',dis)}
+  <label>Ответственный менеджер<select id="d-mgr" ${dis}><option value="">— не назначен —</option>${mgrOpts(d.managerId)}</select></label>
+  <label>Получение<select id="d-delivery" ${dis}><option value="delivery" ${d.delivery!=='pickup'?'selected':''}>Доставка</option><option value="pickup" ${d.delivery==='pickup'?'selected':''}>Самовывоз со склада</option></select></label>
+  ${field('d-ddate','Дата доставки / выдачи',d.deliveryDate||'','date',dis)}
+  <label id="d-addr-l">Адрес доставки<input id="d-addr" value="${esc(d.address||'')}" placeholder="${esc(cl?.address||'адрес из карточки клиента')}" ${dis}></label></div>
+  <div><div class="bar" style="margin:0 0 8px"><h3 style="flex:1">Позиции</h3>${ro?'':'<button type="button" class="sm" id="d-fit">+ Фитинги к товарам</button><button type="button" class="sm" id="d-add">+ Позиция</button>'}</div><div class="items" id="d-items">${(d.items.length?d.items:[{}]).map(itemRow).join('')}</div>${prods.length?'':'<p class="note">Сначала добавьте товары в разделе «Товары и склад».</p>'}</div>
+  <div class="tot" id="d-tot"></div><label>Заметки для склада и логиста<textarea id="d-note" ${dis}>${esc(d.note)}</textarea></label>
+  ${(d.history||[]).length?`<details><summary class="muted" style="cursor:pointer">История заказа</summary><ul class="hist">${d.history.map(h=>`<li>${esc(new Date(h.at).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))} — ${esc(staffName(h.by))}: ${esc(h.to?ON[h.to]:'возврат менеджеру')}${h.note?' — '+esc(h.note):''}</li>`).join('')}</ul></details>`:''}
+  ${ro?`<div class="dfoot"><button type="button" id="f-cancel">Закрыть</button>${acts.map((a,i)=>`<button type="button" class="${a[2]}" data-dact="${i}">${esc(a[1])}</button>`).join('')}</div>`:foot(!!id)}`,
+  ro?null:()=>{
+    const items=readItems();
+    const nd={...d,id:d.id||uid(),title:val('d-title'),clientId:$('#d-client').value,managerId:$('#d-mgr').value,stage:$('#d-stage').value,date:val('d-date')||today(),note:val('d-note'),items,
+      delivery:$('#d-delivery').value,deliveryDate:val('d-ddate'),address:val('d-addr')};
+    const bad=items.filter(i=>{const p=S.products.get(i.pid);return p&&floorPrice(p)&&i.price<floorPrice(p)});
+    if(bad.length&&ROLE!=='admin'&&ROLE!=='head'){toast(`Цена ниже минимальной (${PT.dealer}) у ${bad.length} поз. Согласуйте с РОП`);return false}
+    saveDeal(nd,id?d:null);
+    if(!id&&['invoice','paid'].includes(nd.stage))setTimeout(()=>toast('Сделка сохранена. Чтобы склад начал сборку, откройте её и нажмите «Передать на склад»'),1600);
+  },ro||!id?null:()=>delWithUndo('deals',d,'Сделка'));
+  const readItems=()=>[...frm.querySelectorAll('.item')].map(r=>({pid:r.querySelector('.i-p').value,qty:+r.querySelector('.i-q').value||0,price:+r.querySelector('.i-pr').value||0})).filter(i=>i.pid&&i.qty);
+  frm.querySelectorAll('[data-dact]').forEach(b=>b.onclick=async()=>{const [to]=acts[+b.dataset.dact];
+    if(to==='to_pick'){if(!(d.items||[]).length){toast('В заказе нет позиций');return}if(d.delivery!=='pickup'&&!d.address&&!cl?.address&&!confirm('Адрес доставки не указан. Всё равно передать на склад?'))return}
+    if(await setOps(d,to,to===''?{opsNote:''}:{}))dlg.close()});
+  if(!ro&&id&&opsActions(d).some(a=>a[0]==='to_pick')){
+    const f=frm.querySelector('.dfoot');const b=document.createElement('button');b.type='button';b.className='pri';b.textContent='Сохранить и передать на склад';
+    b.onclick=async()=>{const items=readItems();if(!items.length){toast('В заказе нет позиций');return}
+      const nd={...d,title:val('d-title'),clientId:$('#d-client').value,managerId:$('#d-mgr').value,stage:$('#d-stage').value,date:val('d-date')||today(),note:val('d-note'),items,delivery:$('#d-delivery').value,deliveryDate:val('d-ddate'),address:val('d-addr')};
+      if(!['invoice','paid'].includes(nd.stage)){toast('На склад передаётся заказ с выставленным счётом или оплатой');return}
+      const bad=items.filter(i=>{const p=S.products.get(i.pid);return p&&floorPrice(p)&&i.price<floorPrice(p)});
+      if(bad.length&&ROLE!=='admin'&&ROLE!=='head'){toast('Цена ниже минимальной — согласуйте с РОП');return}
+      if(nd.delivery!=='pickup'&&!nd.address&&!S.clients.get(nd.clientId)?.address&&!confirm('Адрес доставки не указан. Всё равно передать на склад?'))return;
+      const {error}=await sb.from('deals').update(toRow('deals',nd)).eq('id',d.id);if(error){fail('Не сохранилось',error);return}
+      S.deals.set(d.id,nd);if(await setOps(nd,'to_pick'))dlg.close()};
+    f.appendChild(b)}
+  const showAddr=()=>{$('#d-addr-l').hidden=$('#d-delivery').value==='pickup'};showAddr();$('#d-delivery').addEventListener('change',showAddr);
+  const recalc=()=>{let s=0,w=0,v=0;frm.querySelectorAll('.item').forEach(r=>{const p=S.products.get(r.querySelector('.i-p').value),q=+r.querySelector('.i-q').value||0,pr=+r.querySelector('.i-pr').value||0;s+=q*pr;
+      const W=r.querySelector('.i-w'),msg=[];
+      if(p){w+=q*(+p.weight||0);v+=q*(+p.volume||0);
+        const fl=floorPrice(p);if(fl&&pr&&pr<fl)msg.push(`цена ниже минимальной ${money(fl)}`);
+        if(+p.multiple>0&&q&&Math.abs(q/p.multiple-Math.round(q/p.multiple))>1e-9){const up=Math.ceil(q/p.multiple)*p.multiple;msg.push(`продаётся по ${num(p.multiple)} ${esc(p.unit||'')} — <button type="button" class="ghost sm" data-round="${up}">округлить до ${num(up)}</button>`)}
+        const own=(d.items||[]).filter(i=>i.pid===p.id&&['invoice','paid'].includes(d.stage)&&!d.stockOut).reduce((a,i)=>a+(+i.qty||0),0);
+        const fr=free(p)+own;if(q>fr)msg.push(fr>0?`в наличии ${num(fr)}, остальное под заказ${p.leadDays?' — '+p.leadDays+' дн.':''}`:`нет в наличии — под заказ${p.leadDays?', '+p.leadDays+' дн.':''}`)}
+      W.innerHTML=msg.join(' · ');W.hidden=!msg.length});
+    const t=deliveryTotals(readItems());
+    $('#d-tot').innerHTML='Итого: '+money(s)+(w?` <span class="muted" style="font-weight:400">· ${kg(w)}${v?' · '+m3(v):''}${t.pal?' · ≈ '+num(Math.ceil(t.pal*10)/10)+' паллет':''}</span>`:'')};
+  $('#d-client').addEventListener('change',e=>{const c=S.clients.get(e.target.value);if(c?.managerId&&!$('#d-mgr').value)$('#d-mgr').value=c.managerId;$('#d-addr').placeholder=c?.address||'адрес из карточки клиента';
     // a new client means a new price level: reprice the chosen items
     let n=0;frm.querySelectorAll('.item').forEach(r=>{const p=S.products.get(r.querySelector('.i-p').value);if(p){r.querySelector('.i-pr').value=clientPrice(p,e.target.value);n++}});
     if(n)toast('Цены пересчитаны: '+PT[c?.priceType||'retail']);recalc()});
   const box=$('#d-items');
   box.addEventListener('input',recalc);
-  box.addEventListener('change',e=>{if(e.target.classList.contains('i-p')){const p=S.products.get(e.target.value);const pr=e.target.closest('.item').querySelector('.i-pr');if(p)pr.value=clientPrice(p,$('#d-client').value);recalc()}});
-  box.addEventListener('click',e=>{if(e.target.closest('.i-x')){e.target.closest('.item').remove();recalc()}});
-  $('#d-add').onclick=()=>{box.insertAdjacentHTML('beforeend',itemRow({}));recalc()};
+  box.addEventListener('change',e=>{if(e.target.classList.contains('i-p')){const p=S.products.get(e.target.value),r=e.target.closest('.item');if(p){r.querySelector('.i-pr').value=clientPrice(p,$('#d-client').value);if(+p.multiple>1&&(+r.querySelector('.i-q').value||0)<p.multiple)r.querySelector('.i-q').value=p.multiple}recalc()}});
+  box.addEventListener('click',e=>{const rb=e.target.closest('[data-round]');if(rb){rb.closest('.item').querySelector('.i-q').value=rb.dataset.round;recalc();return}
+    if(e.target.closest('.i-x')){e.target.closest('.item').remove();recalc()}});
+  if($('#d-add'))$('#d-add').onclick=()=>{box.insertAdjacentHTML('beforeend',itemRow({}));recalc()};
+  if($('#d-fit'))$('#d-fit').onclick=()=>{const have=new Set(readItems().map(i=>i.pid)),add=[];
+    for(const i of readItems()){const p=S.products.get(i.pid);for(const rid of p?.related||[]){const rp=S.products.get(rid);if(rp&&!have.has(rid)){have.add(rid);add.push(rp)}}}
+    if(!add.length){toast('У выбранных товаров нет связанных фитингов (их добавляют в карточке товара)');return}
+    for(const rp of add)box.insertAdjacentHTML('beforeend',itemRow({pid:rp.id,qty:+rp.multiple||1,price:clientPrice(rp,$('#d-client').value)}));
+    recalc();toast('Добавлено фитингов: '+add.length+' — проверьте количество')};
   recalc();
+}
+
+
+/* ---------- stock, prices, files ---------- */
+let RES={};
+// reserved = ordered in deals with an invoice or payment that have not shipped yet
+function reserved(){const r={};for(const d of S.deals.values())if(['invoice','paid'].includes(d.stage)&&!d.stockOut)for(const i of d.items||[])if(i.pid)r[i.pid]=(r[i.pid]||0)+(+i.qty||0);return r}
+const free=p=>(+p.stock||0)-(RES[p.id]||0);
+const r2=v=>Math.round(v*100)/100;
+// no purchase price in the supplier list: gross margin is taken as 15% of the dealer price
+const costOf=p=>+p.cost||r2((+p.priceDealer||0)*0.85);
+const floorPrice=p=>{const v=[p.priceDealer,p.priceOpt,p.price].map(Number).filter(x=>x>0);return v.length?Math.min(...v):0};
+const kg=v=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1}).format(v)+'\u00a0кг';
+const m3=v=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(v)+'\u00a0м³';
+const staffName=email=>{if(!email)return'';const m=sorted('managers').find(x=>(x.email||'').toLowerCase()===email.toLowerCase());return m?m.name:email};
+const safeName=n=>n.normalize('NFKD').replace(/[^\w.\-]+/g,'_').slice(-80);
+const URLS=new Map();
+async function fileUrl(path){if(!path)return'';const c=URLS.get(path);if(c&&c.t>Date.now())return c.u;
+  const {data,error}=await sb.storage.from('crm-files').createSignedUrl(path,3600);if(error){toast('Файл не открылся: '+error.message);return''}
+  URLS.set(path,{u:data.signedUrl,t:Date.now()+3300e3});return data.signedUrl}
+async function upload(path,file){if(file.size>20*1024*1024){toast('Файл больше 20 МБ');return''}
+  const {error}=await sb.storage.from('crm-files').upload(path,file,{upsert:true,contentType:file.type||undefined});if(error){toast('Не загрузилось: '+error.message);return''}return path}
+function groupDocs(cid){const out=[],c=S.categories.get(cid);for(const g of [c,c&&S.categories.get(c.parentId)])if(g)for(const d of g.docs||[])out.push({...d,group:g.name});return out}
+const deliveryTotals=items=>{let w=0,v=0,pal=0,miss=0;for(const i of items||[]){const p=S.products.get(i.pid);if(!p)continue;const q=+i.qty||0;w+=q*(+p.weight||0);v+=q*(+p.volume||0);if(+p.palletQty)pal+=q/p.palletQty;if(!p.weight)miss++}return{w,v,pal,miss}};
+async function passport(p){
+  const win=window.open('','_blank');if(!win){toast('Разрешите всплывающие окна для печати паспорта');return}
+  win.document.write('<p style="font:16px system-ui;padding:20px">Готовлю паспорт…</p>');
+  const img=p.photo?await fileUrl(p.photo):'';
+  const row=(l,v)=>v||v===0?`<tr><th>${esc(l)}</th><td>${esc(v)}</td></tr>`:'';
+  const docs=[...(p.docs||[]),...groupDocs(p.categoryId)];
+  const html=`<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Паспорт — ${esc(p.name)}</title><style>
+  body{font:14px/1.45 system-ui,sans-serif;color:#111;margin:28px;max-width:780px}h1{font-size:22px;margin:0 0 4px}.sub{color:#555;margin:0 0 16px}
+  .top{display:flex;gap:20px;align-items:flex-start}.top img{width:200px;height:200px;object-fit:contain;border:1px solid #ccc}
+  table{border-collapse:collapse;width:100%;margin:6px 0 14px}th,td{border:1px solid #ccc;padding:6px 8px;text-align:left;vertical-align:top}th{width:38%;background:#f4f6f7;font-weight:600}
+  h2{font-size:16px;margin:16px 0 4px}.foot{color:#666;font-size:12px;margin-top:20px;border-top:1px solid #ccc;padding-top:8px}@media print{button{display:none}body{margin:12mm}}
+  </style></head><body><button onclick="print()" style="float:right;padding:8px 14px">Печать / PDF</button>
+  <h1>${esc(p.name)}</h1><p class="sub">Паспорт товара — информационный лист${p.brand?' · '+esc(p.brand):''}</p>
+  <div class="top">${img?`<img src="${esc(img)}" alt="">`:''}<table>${row('Группа',catPath(p.categoryId))}${row('Бренд',p.brand)}${row('Страна производства',p.country)}${row('Артикул',p.sku)}${row('Штрихкод',p.barcode)}${row('Размер / диаметр',p.size)}${row('Единица измерения',p.unit)}</table></div>
+  <h2>Технические характеристики</h2><table>${row('Материал',p.material)}${row('Резьба / присоединение',p.thread)}${row('Рабочее давление',p.pressure)}${row('Рабочая температура',p.temperature)}${row('Прочее',p.specs)}</table>
+  <h2>Упаковка и отгрузка</h2><table>${row('Упаковка',p.pack)}${row('Кратность продажи',p.multiple?num(p.multiple)+' '+(p.unit||''):'')}${row('Единиц в упаковке',p.packQty||'')}${row('Единиц на паллете',p.palletQty||'')}${row('Вес единицы',p.weight?kg(p.weight):'')}${row('Объём единицы',p.volume?m3(p.volume):'')}</table>
+  <h2>Хранение и гарантия</h2><table>${row('Условия хранения',p.storage)}${row('Гарантия',p.warranty)}${row('Документы',docs.map(d=>d.kind+': '+d.name).join('; '))}</table>
+  <p class="foot">Составлено по данным CRM ${esc(fdate(today()))}. Информационный лист не заменяет паспорт и сертификат производителя.</p></body></html>`;
+  win.document.open();win.document.write(html);win.document.close();
+}
+
+/* ---------- order flow: manager → warehouse → loader → warehouse → logistics ---------- */
+const OPS=[['to_pick','К сборке'],['picking','В сборке'],['shortage','Недостача'],['picked','Собрано'],['ready','Готово к отгрузке'],['shipped','Отгружено'],['delivered','Доставлено']];
+const ON=Object.fromEntries(OPS);
+const stBadge=s=>s?`<span class="st ${s}">${ON[s]}</span>`:'';
+const myEmail=()=>(me?.email||'').toLowerCase();
+// the buttons a role gets for an order; the database checks the same rules (crm_deal_guard)
+function opsActions(d){
+  const o=d.opsStatus,r=ROLE,A=r==='admin',sales=isSales(),wh=r==='warehouse'||A,lg=r==='logistics'||A,pickup=d.delivery==='pickup',a=[];
+  const mine=r==='loader'&&(d.picker||'')===myEmail();
+  if(o===''&&sales&&['invoice','paid'].includes(d.stage))a.push(['to_pick','Передать на склад','pri']);
+  if(o==='to_pick'&&sales)a.push(['','Отозвать со склада','']);
+  if(o==='to_pick'&&wh)a.push(['picking','Начать сборку','pri','picker']);
+  if(o==='picking'&&(wh||mine))a.push(['picked','Собрано','pri','checks'],['shortage','Недостача','del','note']);
+  if(o==='shortage'&&wh)a.push(['picking','Снова в сборку','pri']);
+  if(o==='picked'&&wh)a.push(['ready','Проверено — готово к отгрузке','pri'],['picking','Пересобрать','']);
+  if(o==='ready'&&(lg||(wh&&pickup)))a.push(['shipped',pickup?'Выдано клиенту':'Отгружено','pri']);
+  if(o==='ready'&&(wh||lg))a.push(['picked','Вернуть на проверку','']);
+  if(o==='shipped'&&(lg||(wh&&pickup)))a.push(['delivered','Доставлено','pri']);
+  if(['to_pick','picking','picked','ready','shortage'].includes(o)&&wh)a.push(['','Вернуть менеджеру','del','note']);
+  return a;
+}
+async function setOps(d,to,extra={}){
+  const nd={...d,...extra,opsStatus:to};
+  if(to==='')Object.assign(nd,{picker:'',picked:{}});
+  S.deals.set(d.id,nd);render();
+  const {data,error}=await sb.from('deals').update(toRow('deals',nd)).eq('id',d.id).select().maybeSingle();
+  if(error||!data){toast('Не получилось: '+(error?.message||'нет прав'));refetch('deals',d.id);return false}
+  S.deals.set(d.id,fromRow('deals',data));
+  if(to==='shipped'||d.stockOut)for(const i of d.items||[])if(i.pid)refetch('products',i.pid);
+  render();toast(to?'Заказ: '+ON[to]:'Заказ возвращён менеджеру');return true;
+}
+function orderCard(d,extra=''){
+  const t=deliveryTotals(d.items),c=S.clients.get(d.clientId);
+  return `<button type="button" class="ocard" data-order="${esc(d.id)}"><span class="t">${esc(d.title||'Заказ')}</span><span class="m">${esc(cname(d.clientId))}${d.delivery==='pickup'?' · самовывоз':''}</span>
+  <span class="m">${(d.items||[]).length} поз.${t.w?' · '+kg(t.w):''}${t.v?' · '+m3(t.v):''}</span>${extra}
+  ${d.deliveryDate?`<span class="m">к ${fdate(d.deliveryDate)}</span>`:''}${d.picker?`<span class="m">собирает: ${esc(staffName(d.picker))}</span>`:''}</button>`;
+}
+function rWarehouse(){
+  if($('#v-warehouse').hidden&&!$('#wh').innerHTML){} 
+  const q=($('#q-wh').value||'').trim().toLowerCase();
+  let ds=sorted('deals').filter(d=>d.opsStatus&&!['shipped','delivered'].includes(d.opsStatus));
+  if(ROLE==='loader')ds=ds.filter(d=>(d.picker||'')===myEmail());
+  if(q)ds=ds.filter(d=>[d.title,cname(d.clientId),...(d.items||[]).map(i=>S.products.get(i.pid)?.name)].join(' ').toLowerCase().includes(q));
+  ds.sort((a,b)=>(a.deliveryDate||'9').localeCompare(b.deliveryDate||'9'));
+  const cols=ROLE==='loader'?[['picking','Мне собрать'],['shortage','Недостача'],['picked','Сдал на проверку']]:[['to_pick','К сборке'],['picking','В сборке'],['shortage','Недостача'],['picked','Собрано — проверить'],['ready','Готово к отгрузке']];
+  $('#wh').innerHTML=cols.map(([k,n])=>{const x=ds.filter(d=>d.opsStatus===k);return `<div class="col"><header><b>${n}</b><span>${x.length}</span></header>${x.map(d=>orderCard(d)).join('')||'<div class="muted" style="font-size:14px">Пусто</div>'}</div>`}).join('');
+  const short=sorted('products').filter(p=>free(p)<0);
+  $('#wh-short').innerHTML=short.length?`<table><tbody>${short.map(p=>`<tr class="click" data-p="${esc(p.id)}"><td>${esc(p.name)} ${esc(p.size||'')}</td><td class="n low">не хватает ${num(-free(p))} ${esc(p.unit||'шт')}</td><td class="n muted">${p.leadDays?'поставка '+p.leadDays+' дн.':''}</td></tr>`).join('')}</tbody></table>`:'<div class="muted">Всё, что зарезервировано, есть на складе</div>';
+  const low=sorted('products').filter(p=>+p.min&&(+p.stock||0)<=(+p.min||0));
+  $('#wh-low').innerHTML=low.length?`<table><tbody>${low.slice(0,60).map(p=>`<tr class="click" data-p="${esc(p.id)}"><td>${esc(p.name)} ${esc(p.size||'')}</td><td class="n low">${num(p.stock)} ${esc(p.unit||'шт')}</td><td class="n muted">мин. ${num(p.min)}</td></tr>`).join('')}</tbody></table>`:'<div class="muted">Все остатки в норме</div>';
+}
+function rDelivery(){
+  const q=($('#q-dl').value||'').trim().toLowerCase(),wk=ymd(new Date(Date.now()-14*864e5));
+  let ds=sorted('deals').filter(d=>['ready','shipped','delivered'].includes(d.opsStatus));
+  if(q)ds=ds.filter(d=>[d.title,cname(d.clientId),d.address,d.vehicle,d.driver].join(' ').toLowerCase().includes(q));
+  ds.sort((a,b)=>(a.deliveryDate||'9').localeCompare(b.deliveryDate||'9'));
+  const cols=[['ready','Готово к отгрузке',d=>true],['shipped','В пути',d=>true],['delivered','Доставлено за 2 недели',d=>(d.deliveryDate||d.date||'')>=wk]];
+  $('#dl').innerHTML=cols.map(([k,n,f])=>{const x=ds.filter(d=>d.opsStatus===k&&f(d));const t=x.reduce((a,d)=>{const z=deliveryTotals(d.items);a.w+=z.w;a.v+=z.v;return a},{w:0,v:0});
+    return `<div class="col"><header><b>${n}</b><span>${x.length}${t.w?' · '+kg(t.w):''}</span></header>${x.map(d=>orderCard(d,`<span class="m">${esc(d.address||S.clients.get(d.clientId)?.address||'адрес не указан')}</span>${d.vehicle?`<span class="m">${esc(d.vehicle)}${d.driver?' · '+esc(d.driver):''}</span>`:''}`)).join('')||'<div class="muted" style="font-size:14px">Пусто</div>'}</div>`}).join('');
+}
+function pickRows(d,canCheck){
+  const it=(d.items||[]).map((i,ix)=>({i,ix,p:S.products.get(i.pid)})).sort((a,b)=>String(a.p?.cell||'яя').localeCompare(String(b.p?.cell||'яя'),'ru',{numeric:true}));
+  return `<table class="pick"><thead><tr>${canCheck!==null?'<th></th>':''}<th>Ячейка</th><th>Товар</th><th class="n">Кол-во</th><th>Упаковка</th><th class="n">Вес</th></tr></thead><tbody>${it.map(({i,ix,p})=>{const done=!!(d.picked||{})[ix];
+    return `<tr class="${done?'done':''}">${canCheck!==null?`<td><input type="checkbox" data-pick="${ix}" ${done?'checked':''} ${canCheck?'':'disabled'} aria-label="Собрано"></td>`:''}<td class="cell">${esc(p?.cell||'—')}</td><td>${esc(p?.name||'Товар удалён')}${p?.size?`<br><span class="muted">${esc(p.size)}</span>`:''}</td><td class="n"><b>${num(i.qty)}</b> ${esc(p?.unit||'шт')}${p?.packQty?`<br><span class="muted">≈ ${num(Math.ceil(i.qty/p.packQty))} уп.</span>`:''}</td><td class="muted">${esc(p?.pack||'')}</td><td class="n">${p?.weight?kg(i.qty*p.weight):'—'}</td></tr>`}).join('')}</tbody></table>`;
+}
+function openOrder(id){
+  const d=S.deals.get(id);if(!d)return;
+  const acts=opsActions(d),t=deliveryTotals(d.items),c=S.clients.get(d.clientId),wh=ROLE==='warehouse'||ROLE==='admin',lg=ROLE==='logistics'||ROLE==='admin';
+  const canCheck=d.opsStatus==='picking'&&(wh||(ROLE==='loader'&&(d.picker||'')===myEmail()));
+  const pickers=[...USERS.values()].filter(u=>['loader','warehouse'].includes(u.role));
+  open(`<h2>${esc(d.title||'Заказ')} ${stBadge(d.opsStatus)}</h2>
+  <p class="muted" style="margin:0">${esc(cname(d.clientId))} · менеджер ${esc(mname(d.managerId))} · ${d.delivery==='pickup'?'самовывоз':'доставка'}${d.deliveryDate?' к '+fdate(d.deliveryDate):''}</p>
+  ${d.delivery!=='pickup'?`<p style="margin:0"><b>Адрес:</b> ${esc(d.address||c?.address||'не указан')}${c?.phone?' · '+esc(c.phone):''}</p>`:''}
+  ${d.note?`<p style="margin:0"><b>Комментарий менеджера:</b> ${esc(d.note)}</p>`:''}
+  ${pickRows(d,canCheck)}
+  <p style="margin:0"><b>Итого:</b> ${t.w?kg(t.w):'вес не указан'}${t.v?' · '+m3(t.v):''}${t.pal?' · ≈ '+num(Math.ceil(t.pal*10)/10)+' паллет':''}${t.miss?` <span class="muted">(у ${t.miss} поз. нет веса в карточке)</span>`:''}</p>
+  <div class="f2">
+    ${d.opsStatus==='to_pick'&&wh?`<label>Кто собирает<select id="o-picker"><option value="">— выберите —</option>${pickers.map(u=>`<option value="${esc(u.email)}">${esc(staffName(u.email))} (${esc(RN[u.role])})</option>`).join('')}</select></label>`:''}
+    ${wh&&['picked','ready'].includes(d.opsStatus)?field('o-places','Мест (коробок, бухт)',d.places||'','number','min="0" step="1"')+field('o-pallets','Паллет',d.pallets||'','number','min="0" step="any"'):''}
+    ${(lg||(wh&&d.delivery==='pickup'))&&['ready','shipped'].includes(d.opsStatus)?field('o-vehicle','Машина',d.vehicle,'text','placeholder="Газель, 123 ABC 02"')+field('o-driver','Водитель',d.driver):''}
+  </div>
+  ${acts.some(a=>a[3]==='note')?`<label>Причина (для недостачи или возврата)<textarea id="o-note" placeholder="Например: нет 2 бухт 16×2,0 — ждём приход">${esc(d.opsNote||'')}</textarea></label>`:''}
+  ${(d.history||[]).length?`<details><summary class="muted" style="cursor:pointer">История заказа</summary><ul class="hist">${d.history.map(h=>`<li>${esc(new Date(h.at).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))} — ${esc(staffName(h.by))}: ${esc(h.to?ON[h.to]:'возврат менеджеру')}${h.note?' — '+esc(h.note):''}</li>`).join('')}</ul></details>`:''}
+  <div class="dfoot"><button type="button" id="o-print">Печать листа</button><button type="button" id="f-cancel">Закрыть</button>${acts.map(([to,l,cls],i)=>`<button type="button" class="${cls}" data-act="${i}">${esc(l)}</button>`).join('')}</div>`,null,null);
+  frm.querySelectorAll('[data-pick]').forEach(cb=>cb.onchange=async()=>{const picked={...(d.picked||{}),[cb.dataset.pick]:cb.checked};cb.closest('tr').classList.toggle('done',cb.checked);
+    const nd={...S.deals.get(d.id),picked};S.deals.set(d.id,nd);d.picked=picked;const {error}=await sb.from('deals').update({picked}).eq('id',d.id);if(error){toast('Не сохранилось: '+error.message);refetch('deals',d.id)}});
+  $('#o-print').onclick=()=>printPick([d]);
+  frm.querySelectorAll('[data-act]').forEach(b=>b.onclick=async()=>{
+    const [to,,,need]=acts[+b.dataset.act],extra={};
+    const note=$('#o-note')?.value.trim()||'';
+    if(need==='picker'){extra.picker=$('#o-picker').value;if(!extra.picker){toast('Выберите, кто собирает');$('#o-picker').focus();return}}
+    if(need==='checks'){const n=(d.items||[]).length,done=Object.values(d.picked||{}).filter(Boolean).length;if(done<n&&!confirm(`Отмечено ${done} из ${n} позиций. Всё равно отметить «Собрано»?`))return}
+    if(need==='note'){if(!note){toast('Укажите причину');$('#o-note').focus();return}}
+    extra.opsNote=note;
+    if($('#o-places')){extra.places=+$('#o-places').value||0;extra.pallets=+$('#o-pallets').value||0}
+    if($('#o-vehicle')){extra.vehicle=$('#o-vehicle').value.trim();extra.driver=$('#o-driver').value.trim();if(to==='shipped'&&d.delivery!=='pickup'&&!extra.vehicle&&!confirm('Машина не указана. Отметить «Отгружено»?'))return}
+    if(await setOps(S.deals.get(d.id)||d,to,extra))dlg.close()});
+}
+function printPick(list){
+  const win=window.open('','_blank');if(!win){toast('Разрешите всплывающие окна для печати');return}
+  const body=list.map(d=>{const c=S.clients.get(d.clientId),t=deliveryTotals(d.items);return `<section><h1>${esc(d.title||'Заказ')}</h1><p>${esc(cname(d.clientId))} · ${d.delivery==='pickup'?'самовывоз':'доставка: '+esc(d.address||c?.address||'адрес не указан')}${d.deliveryDate?' · к '+esc(fdate(d.deliveryDate)):''}${d.picker?' · собирает: '+esc(staffName(d.picker)):''}</p>${pickRows(d,false)}<p><b>Итого:</b> ${t.w?kg(t.w):'—'}${t.v?' · '+m3(t.v):''}</p><p>Собрал: ____________ Проверил: ____________</p></section>`}).join('');
+  win.document.write(`<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Лист сборки</title><style>body{font:14px system-ui;margin:20px}h1{font-size:18px;margin:0}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:5px 7px;text-align:left}td.cell{font-weight:700}.n{text-align:right}.muted{color:#666}section{page-break-after:always;margin-bottom:24px}input{width:16px;height:16px}</style></head><body>${body}<script>print()<\/script></body></html>`);win.document.close();
 }
 
 /* ---------- events ---------- */
@@ -572,10 +910,12 @@ $('#acc-btn').onclick=async()=>{const email=$('#acc-email').value.trim().toLower
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-unacc]');if(!b)return;const email=b.dataset.unacc;
   const {error}=await sb.from('crm_users').delete().eq('email',email);if(error){fail('Не удалось',error);return}USERS.delete(email);render();toast('Доступ убран: '+email)});
 $('#f-mgr').addEventListener('change',render);
-for(const id of['q-deals','q-clients','q-products'])$('#'+id).addEventListener('input',render);
+$('#wh-print').onclick=()=>{let ds=sorted('deals').filter(d=>['to_pick','picking'].includes(d.opsStatus));if(ROLE==='loader')ds=ds.filter(d=>(d.picker||'')===myEmail());if(!ds.length){toast('Нет заказов к сборке');return}printPick(ds)};
+for(const id of['q-deals','q-clients','q-products','q-wh','q-dl'])$('#'+id).addEventListener('input',render);
 document.addEventListener('click',e=>{
   const mv=e.target.closest('[data-mv]');
   if(mv){const id=mv.closest('.deal').dataset.d,d=S.deals.get(id),i=STAGES.findIndex(s=>s[0]===d.stage)+(+mv.dataset.mv);if(STAGES[i])moveDeal(id,STAGES[i][0]);return}
+  const or=e.target.closest('[data-order]');if(or){openOrder(or.dataset.order);return}
   const dl=e.target.closest('.deal');if(dl){editDeal(dl.dataset.d);return}
   const c=e.target.closest('[data-c]');if(c){editClient(c.dataset.c);return}
   const m=e.target.closest('[data-m]');if(m){editManager(m.dataset.m);return}
@@ -721,6 +1061,10 @@ function openImport(){
     for(let i=0;i<out.length;i+=200){const part=out.slice(i,i+200);const {error}=await sb.from('products').upsert(part.map(o=>toRow('products',o)));
       if(error){fail('Импорт прервался',error);b.disabled=false;b.textContent='Повторить';return}
       for(const o of part)S.products.set(o.id,o)}
+    // purchase prices live in their own table that warehouse roles cannot read; no cost in the list → 85% of the dealer price
+    const costs=out.map(o=>({product_id:o.id,cost:+o.cost||r2((+o.priceDealer||0)*0.85)})).filter(c=>c.cost&&c.cost!==COSTS.get(c.product_id));
+    for(let i=0;i<costs.length;i+=500){const {error}=await sb.from('product_costs').upsert(costs.slice(i,i+500));if(error){fail('Себестоимость не сохранилась',error);break}}
+    for(const c of costs){COSTS.set(c.product_id,c.cost);const pr=S.products.get(c.product_id);if(pr)pr.cost=c.cost}
     dlg.close();render();toast([out.length&&`Загружено товаров: ${out.length}`,newCats.length&&`новых групп: ${newCats.length}`].filter(Boolean).join(', ')||'Новых групп нет — всё уже есть в CRM')};
 }
 $('#imp-p').onclick=openImport;
@@ -801,12 +1145,12 @@ rChat();
 $('#seed').onclick=()=>{
   const P=[['Кофе в зёрнах 1 кг','KF-100','шт',5200,7400,40,10],['Чай чёрный листовой 250 г','CH-250','шт',640,990,8,15],['Сахар-песок 1 кг','SG-001','кг',72,98,600,100],['Мука пшеничная 2 кг','MK-002','шт',118,165,220,50],['Масло подсолнечное 1 л','MS-001','шт',105,149,30,40],['Рис длиннозёрный 900 г','RS-900','шт',96,139,180,40]].map(([name,sku,unit,cost,price,stock,min])=>({id:uid(),name,sku,unit,cost,price,stock,min}));
   const C=[['Ирина Ковалёва','Магазин «У дома»','+7 555 010-21-33','Самара'],['Артём Белов','Кафе «Зерно»','+7 555 020-44-10','Казань'],['Наталья Ли','ООО «Восток-Опт»','+7 555 030-12-90','Новосибирск'],['Дмитрий Орлов','Сеть «Колос»','+7 555 040-77-01','Самара'],['Алия Сапарова','Пекарня «Хлебный двор»','+7 555 050-63-28','Уфа']].map(([name,company,phone,city])=>({id:uid(),name,company,phone,city,email:'',note:'',created:today()}));
-  const M=[['Марина Соколова','Старший менеджер','+7 555 100-10-01'],['Тимур Ахметов','Менеджер по продажам','+7 555 100-10-02'],['Олег Власов','Менеджер по продажам','+7 555 100-10-03']].map(([name,role,phone])=>({id:uid(),name,role,phone,email:''}));
+  const M=[['Марина Соколова','Старший менеджер','+7 555 100-10-01'],['Тимур Ахметов','Менеджер по продажам','+7 555 100-10-02'],['Олег Власов','Менеджер по продажам','+7 555 100-10-03']].map(([name,role,phone])=>({id:uid(),name,role,phone,email:'',dept:'sales'}));
   C.forEach((c,i)=>c.managerId=M[[0,1,2,0,1][i]].id);
   const batch={managers:M,products:P,clients:C};
   const n=new Date(),dd=(m,day)=>ymd(new Date(n.getFullYear(),n.getMonth()-m,Math.min(day,28)));
   const it=(pi,q)=>({pid:P[pi].id,qty:q,price:P[pi].price});
-  const D=[['Еженедельная поставка',3,'shipped',dd(0,3),[it(2,120),it(3,60)]],['Кофе на месяц',1,'paid',dd(0,8),[it(0,6)]],['Пробная партия',0,'invoice',dd(0,10),[it(1,20),it(4,30)]],['Расширение ассортимента',2,'talk',dd(0,12),[it(0,10),it(1,30),it(5,80)]],['Мука для пекарни',4,'lead',dd(0,14),[it(3,150)]],['Поставка к сезону',3,'shipped',dd(1,15),[it(2,200),it(5,100)]],['Кофе и чай',1,'shipped',dd(2,9),[it(0,5),it(1,12)]],['Крупный опт',2,'lost',dd(1,20),[it(2,500)]],['Оптовый заказ',2,'paid',dd(3,11),[it(4,120),it(3,90)]]];
+  const D=[['Еженедельная поставка',3,ROLE==='admin'?'shipped':'paid',dd(0,3),[it(2,120),it(3,60)]],['Кофе на месяц',1,'paid',dd(0,8),[it(0,6)]],['Пробная партия',0,'invoice',dd(0,10),[it(1,20),it(4,30)]],['Расширение ассортимента',2,'talk',dd(0,12),[it(0,10),it(1,30),it(5,80)]],['Мука для пекарни',4,'lead',dd(0,14),[it(3,150)]],['Поставка к сезону',3,'shipped',dd(1,15),[it(2,200),it(5,100)]],['Кофе и чай',1,'shipped',dd(2,9),[it(0,5),it(1,12)]],['Крупный опт',2,'lost',dd(1,20),[it(2,500)]],['Оптовый заказ',2,'paid',dd(3,11),[it(4,120),it(3,90)]]];
   batch.deals=D.map(([title,ci,stage,date,items])=>({id:uid(),title,clientId:C[ci].id,managerId:C[ci].managerId,stage,date,items,note:'',stockOut:false}));
   (async()=>{for(const col of ['managers','products','clients','deals']){if(!batch[col]?.length)continue;
     for(const o of batch[col])S[col].set(o.id,o);

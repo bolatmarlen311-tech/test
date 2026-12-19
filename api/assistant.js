@@ -30,8 +30,8 @@ function context(d, currency) {
   lines.push(`Валюта: ${currency}. Сегодня: ${new Date().toISOString().slice(0, 10)}.`);
   lines.push('\n# Менеджеры');
   for (const m of d.managers) lines.push(`- ${m.name}${m.role ? ' (' + m.role + ')' : ''}${m.phone ? ', ' + m.phone : ''}`);
-  lines.push('\n# Товары (название | размер | артикул | ед. | закупка | дилер | опт | розница | остаток | минимум)');
-  for (const p of d.products) lines.push(`- ${p.name} | ${p.size || ''} | ${p.sku || ''} | ${p.unit} | ${+p.cost} | ${+p.price_dealer} | ${+p.price_opt} | ${+p.price} | ${+p.stock} | ${+p.min}`);
+  lines.push('\n# Товары (название | размер | артикул | бренд | ед. | закупка | дилер | опт | розница | остаток | минимум | кратность | срок поставки, дн.). Если остатка не хватает — товар под заказ.');
+  for (const p of d.products) lines.push(`- ${p.name} | ${p.size || ''} | ${p.sku || ''} | ${p.brand || ''} | ${p.unit} | ${p.cost} | ${+p.price_dealer} | ${+p.price_opt} | ${+p.price} | ${+p.stock} | ${+p.min} | ${+p.multiple || ''} | ${+p.lead_days || ''}`);
   lines.push('\n# Клиенты (клиент | контакт | телефон | город | менеджер | тип цены | заметки)');
   for (const c of d.clients) lines.push(`- ${c.company || c.name} | ${c.name} | ${c.phone || ''} | ${c.city || ''} | ${mgr[c.manager_id] || 'не назначен'} | ${PT[c.price_type] || 'розница'} | ${(c.note || '').slice(0, 200)}`);
   lines.push('\n# Сделки (дата | название | клиент | менеджер | этап | сумма | позиции)');
@@ -112,12 +112,18 @@ export default async function handler(req, res) {
   try {
     const member = await sb('/rest/v1/rpc/is_crm_member', token, { method: 'POST', body: '{}' });
     if (member !== true) return res.status(403).json({ error: 'У вас нет доступа к CRM.' });
-    const [managers, products, clients, deals] = await Promise.all([
+    const [managers, products, costs, clients, deals] = await Promise.all([
       sb('/rest/v1/managers?select=id,name,role,phone&limit=200', token),
-      sb('/rest/v1/products?select=id,name,sku,size,unit,cost,price,price_opt,price_dealer,stock,min&limit=1000', token),
+      sb('/rest/v1/products?select=id,name,sku,size,unit,brand,multiple,lead_days,price,price_opt,price_dealer,stock,min&limit=1000', token),
+      sb('/rest/v1/product_costs?select=product_id,cost&limit=5000', token).catch(() => []),
       sb('/rest/v1/clients?select=id,name,company,phone,city,note,manager_id,price_type&limit=1000', token),
       sb('/rest/v1/deals?select=title,client_id,manager_id,stage,date,note,items&order=date.desc&limit=400', token),
     ]);
+    // warehouse roles cannot read purchase prices: keep them out of the assistant too
+    const role = await sb('/rest/v1/rpc/crm_role', token, { method: 'POST', body: '{}' }).catch(() => '');
+    const seesCost = ['admin', 'head', 'manager'].includes(role);
+    const cost = Object.fromEntries((costs || []).map(c => [c.product_id, +c.cost]));
+    for (const p of products) p.cost = seesCost ? (cost[p.id] || Math.round((+p.price_dealer || 0) * 85) / 100) : '—';
     data = { managers, products, clients, deals };
   } catch (e) {
     return res.status(e.status === 401 ? 401 : 502).json({ error: e.status === 401 ? 'Сессия истекла, войдите снова.' : 'Не удалось прочитать данные CRM.' });
