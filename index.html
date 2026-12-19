@@ -190,7 +190,7 @@ body:not(.authed) main,body:not(.authed) nav,body:not(.authed) .meta{display:non
 </section>
 
 <section id="v-products" hidden>
-  <div class="bar"><h2>Товары и склад</h2><input id="q-products" type="search" placeholder="Название или артикул" aria-label="Поиск товаров"><button id="csv-p">Копировать CSV</button><button id="xls-p">Скачать Excel</button><button id="imp-p">Импорт</button><button class="pri" id="add-product">Новый товар</button></div>
+  <div class="bar"><h2>Товары и склад</h2><input id="q-products" type="search" placeholder="Название или артикул" aria-label="Поиск товаров"><button id="csv-p">Копировать CSV</button><button id="xls-p">Скачать Excel</button><button id="pl-p">Прайс-лист</button><button id="imp-p">Импорт</button><button class="pri" id="add-product">Новый товар</button></div>
   <div class="pgrid"><nav class="cats" id="cats" aria-label="Номенклатура"></nav><div><p class="crumb" id="crumb"></p><div class="scroll" id="products"></div></div></div>
 </section>
 
@@ -248,6 +248,14 @@ const mname=id=>S.managers.get(id)?.name||'Не назначен';
 const mgrOpts=SEL=>`${sorted('managers').sort((a,b)=>a.name.localeCompare(b.name,'ru')).map(m=>`<option value="${esc(m.id)}" ${m.id===SEL?'selected':''}>${esc(m.name)}</option>`).join('')}`;
 const cname=id=>{const c=S.clients.get(id);return c?(c.company||c.name):'Без клиента'};
 const sorted=col=>[...S[col].values()];
+/* price levels: retail (price), wholesale (priceOpt), dealer (priceDealer); a client gets the level of its priceType */
+const PT={retail:'Розница',opt:'Опт',dealer:'Дилер'},PK={retail:'price',opt:'priceOpt',dealer:'priceDealer'};
+const levelPrice=(p,t)=>+p[PK[t]||'price']||+p.price||0;
+const clientPrice=(p,cid)=>levelPrice(p,S.clients.get(cid)?.priceType);
+const MK0={dealer:10,opt:20,retail:40};
+const markups=()=>{try{return{...MK0,...JSON.parse(ls.get('crm_mk')||'{}')}}catch(e){return{...MK0}}};
+const rnd=v=>v>=1000?Math.round(v/10)*10:Math.round(v);
+const fromCost=(cost,pct)=>cost?rnd(cost*(1+(+pct||0)/100)):0;
 
 /* ---------- storage: Supabase ---------- */
 const SB_DIRECT='https://kyyknmegwrnixvrabrvd.supabase.co';
@@ -255,10 +263,10 @@ const SB_DIRECT='https://kyyknmegwrnixvrabrvd.supabase.co';
 const SB_URL=/vercel\.app$/.test(location.hostname)?location.origin+'/sb':SB_DIRECT,SB_KEY='sb_publishable__MItlRp4TtaqFOtSnxuP-Q_WKEt4RxF';
 if(!window.supabase){document.getElementById('a-msg').textContent='Не загрузилась библиотека входа. Обновите страницу (Ctrl+F5); если не поможет — отключите блокировщик рекламы или VPN.';throw new Error('supabase-js not loaded')}
 const sb=window.supabase.createClient(SB_URL,SB_KEY);
-const FIELDS={categories:['id','name','parentId','sort'],managers:['id','name','role','phone','email'],clients:['id','name','company','phone','email','city','note','managerId','created'],products:['id','name','sku','unit','cost','price','stock','min','categoryId'],deals:['id','title','clientId','managerId','stage','date','note','items','stockOut']};
+const FIELDS={categories:['id','name','parentId','sort'],managers:['id','name','role','phone','email'],clients:['id','name','company','phone','email','city','note','managerId','created','priceType'],products:['id','name','sku','size','unit','cost','priceDealer','priceOpt','price','stock','min','categoryId'],deals:['id','title','clientId','managerId','stage','date','note','items','stockOut']};
 const snake=f=>f.replace(/[A-Z]/g,c=>'_'+c.toLowerCase());
 function toRow(col,o){const r={};for(const f of FIELDS[col]){let v=o[f];if(v===undefined)continue;if(v===''&&(/Id$/.test(f)||f==='date'||f==='created'))v=null;r[snake(f)]=v}return r}
-function fromRow(col,r){const o={};for(const f of FIELDS[col]){const v=r[snake(f)];o[f]=v===null?(/Id$/.test(f)?'':v):v}if(col==='products')for(const k of['cost','price','stock','min'])o[k]=+o[k]||0;if(col==='categories')o.sort=+o.sort||0;return o}
+function fromRow(col,r){const o={};for(const f of FIELDS[col]){const v=r[snake(f)];o[f]=v===null?(/Id$/.test(f)?'':v):v}if(col==='products')for(const k of['cost','price','priceOpt','priceDealer','stock','min'])o[k]=+o[k]||0;if(col==='clients')o.priceType=o.priceType||'retail';if(col==='categories')o.sort=+o.sort||0;return o}
 const fail=(what,e)=>{if(e)toast(what+': '+(e.message||e))};
 function save(col,obj){
   S[col].set(obj.id,obj);
@@ -441,7 +449,7 @@ function rClients(){
   if(!list.length){$('#clients').innerHTML=`<div class="empty">${S.clients.size?'Ничего не найдено':'Клиентов пока нет — нажмите «Новый клиент»'}</div>`;return}
   $('#clients').innerHTML=`<table class="stack"><thead><tr><th>Клиент</th><th>Контакт</th><th>Город</th><th>Менеджер</th><th class="n">Сделок</th><th class="n">Куплено</th></tr></thead><tbody>${list.map(c=>{
     const ds=deals.filter(d=>d.clientId===c.id),rev=ds.filter(d=>WON.includes(d.stage)).reduce((a,d)=>a+dealSum(d),0);
-    return `<tr class="click" data-c="${esc(c.id)}"><td><b>${esc(c.company||c.name)}</b>${c.company?`<br><span class="muted">${esc(c.name)}</span>`:''}</td><td>${esc(c.phone)}${c.email?`<br><span class="muted">${esc(c.email)}</span>`:''}</td><td>${esc(c.city)}</td><td>${esc(mname(c.managerId))}</td><td class="n">${ds.length}</td><td class="n">${money(rev)}</td></tr>`}).join('')}</tbody></table>`;
+    return `<tr class="click" data-c="${esc(c.id)}"><td><b>${esc(c.company||c.name)}</b>${c.priceType&&c.priceType!=='retail'?` <span class="muted">· ${PT[c.priceType]}</span>`:''}${c.company?`<br><span class="muted">${esc(c.name)}</span>`:''}</td><td>${esc(c.phone)}${c.email?`<br><span class="muted">${esc(c.email)}</span>`:''}</td><td>${esc(c.city)}</td><td>${esc(mname(c.managerId))}</td><td class="n">${ds.length}</td><td class="n">${money(rev)}</td></tr>`}).join('')}</tbody></table>`;
 }
 /* ---------- nomenclature (groups / subgroups) ---------- */
 let curCat='';// '' all, '-' without group, else category id
@@ -484,9 +492,9 @@ function rProducts(){
   const list=sorted('products').filter(p=>inCat(p,q?'':curCat)&&(!q||(p.name+' '+(p.sku||'')).toLowerCase().includes(q))).sort((a,b)=>a.name.localeCompare(b.name,'ru'));
   if(!list.length){$('#products').innerHTML=`<div class="empty">${S.products.size?(q?'Ничего не найдено':'В этой группе нет товаров'):'Товаров пока нет — нажмите «Новый товар» или «Импорт»'}</div>`;return}
   const showG=curCat===''||!!q||kids(curCat).length>0;
-  $('#products').innerHTML=`<table class="stack"><thead><tr><th>Товар</th>${showG?'<th>Группа</th>':''}<th>Артикул</th><th class="n">Закупка</th><th class="n">Цена</th><th class="n">Наценка</th><th class="n">Остаток</th></tr></thead><tbody>${list.map(p=>{
-    const m=+p.cost?Math.round((p.price-p.cost)/p.cost*100):0,lo=(+p.stock||0)<=(+p.min||0);
-    return `<tr class="click" data-p="${esc(p.id)}"><td><b>${esc(p.name)}</b></td>${showG?`<td class="muted">${esc(catPath(p.categoryId))}</td>`:''}<td class="muted">${esc(p.sku)}</td><td class="n">${money(p.cost)}</td><td class="n">${money(p.price)}</td><td class="n">${m}%</td><td class="n${lo?' low':''}">${num(p.stock)} ${esc(p.unit||'шт')}</td></tr>`}).join('')}</tbody></table>`;
+  $('#products').innerHTML=`<table class="stack"><thead><tr><th>Товар</th>${showG?'<th>Группа</th>':''}<th>Размер</th><th class="n">Закупка</th><th class="n">Дилер</th><th class="n">Опт</th><th class="n">Розница</th><th class="n">Остаток</th></tr></thead><tbody>${list.map(p=>{
+    const lo=(+p.stock||0)<=(+p.min||0),pm=v=>+v?money(v):'<span class="muted">—</span>';
+    return `<tr class="click" data-p="${esc(p.id)}"><td><b>${esc(p.name)}</b>${p.sku?`<br><span class="muted">${esc(p.sku)}</span>`:''}</td>${showG?`<td class="muted">${esc(catPath(p.categoryId))}</td>`:''}<td>${esc(p.size)}</td><td class="n muted">${pm(p.cost)}</td><td class="n">${pm(p.priceDealer)}</td><td class="n">${pm(p.priceOpt)}</td><td class="n">${pm(p.price)}</td><td class="n${lo?' low':''}">${num(p.stock)} ${esc(p.unit||'шт')}</td></tr>`}).join('')}</tbody></table>`;
 }
 
 /* ---------- dialogs ---------- */
@@ -508,22 +516,29 @@ const val=id=>$('#'+id).value.trim();
 
 function editClient(id){
   const c=S.clients.get(id)||{};
-  open(`<h2>${id?'Клиент':'Новый клиент'}</h2><div class="f2">${field('c-name','Контактное лицо',c.name,'text','required')}${field('c-company','Компания',c.company)}${field('c-phone','Телефон',c.phone,'tel')}${field('c-email','Эл. почта',c.email,'email')}${field('c-city','Город',c.city)}<label>Ответственный менеджер<select id="c-mgr"><option value="">— не назначен —</option>${mgrOpts(c.managerId)}</select></label></div><label>Заметки<textarea id="c-note">${esc(c.note)}</textarea></label>${foot(!!id)}`,
-  ()=>{save('clients',{...c,id:c.id||uid(),name:val('c-name'),company:val('c-company'),phone:val('c-phone'),email:val('c-email'),city:val('c-city'),managerId:$('#c-mgr').value,note:val('c-note'),created:c.created||today()})},
+  open(`<h2>${id?'Клиент':'Новый клиент'}</h2><div class="f2">${field('c-name','Контактное лицо',c.name,'text','required')}${field('c-company','Компания',c.company)}${field('c-phone','Телефон',c.phone,'tel')}${field('c-email','Эл. почта',c.email,'email')}${field('c-city','Город',c.city)}<label>Ответственный менеджер<select id="c-mgr"><option value="">— не назначен —</option>${mgrOpts(c.managerId)}</select></label><label>Тип цены<select id="c-pt">${Object.entries(PT).map(([k,n])=>`<option value="${k}" ${k===(c.priceType||'retail')?'selected':''}>${n}</option>`).join('')}</select></label></div><label>Заметки<textarea id="c-note">${esc(c.note)}</textarea></label>${foot(!!id)}`,
+  ()=>{save('clients',{...c,id:c.id||uid(),name:val('c-name'),company:val('c-company'),phone:val('c-phone'),email:val('c-email'),city:val('c-city'),managerId:$('#c-mgr').value,priceType:$('#c-pt').value,note:val('c-note'),created:c.created||today()})},
   ()=>delWithUndo('clients',c,'Клиент'));
 }
 function editProduct(id){
   const p=S.products.get(id)||{unit:'шт',min:5,categoryId:curCat==='-'?'':curCat};
-  open(`<h2>${id?'Товар':'Новый товар'}</h2><div class="f2">${field('p-name','Название',p.name,'text','required')}<label>Группа<select id="p-cat"><option value="">— без группы —</option>${catOpts(p.categoryId)}</select></label>${field('p-sku','Артикул',p.sku)}${field('p-unit','Ед. изм.',p.unit)}${field('p-cost','Закупочная цена',p.cost,'number','min="0" step="any" inputmode="decimal"')}${field('p-price','Цена продажи',p.price,'number','min="0" step="any" inputmode="decimal" required')}${field('p-stock','Остаток',p.stock??0,'number','step="any"')}${field('p-min','Минимальный остаток',p.min,'number','min="0" step="any"')}</div>${foot(!!id)}`,
-  ()=>{save('products',{...p,id:p.id||uid(),name:val('p-name'),sku:val('p-sku'),unit:val('p-unit')||'шт',cost:+val('p-cost')||0,price:+val('p-price')||0,stock:+val('p-stock')||0,min:+val('p-min')||0,categoryId:$('#p-cat').value})},
+  open(`<h2>${id?'Товар':'Новый товар'}</h2><div class="f2">${field('p-name','Название',p.name,'text','required')}<label>Группа<select id="p-cat"><option value="">— без группы —</option>${catOpts(p.categoryId)}</select></label>${field('p-sku','Артикул',p.sku)}${field('p-size','Диаметр / размер',p.size,'text','placeholder="DN15, 1/2&quot;, 20 мм, 500/80"')}${field('p-unit','Ед. изм.',p.unit)}${field('p-cost','Закупочная цена',p.cost,'number','min="0" step="any" inputmode="decimal"')}</div>
+  <div class="bar" style="margin:4px 0 0"><h3 style="flex:1;margin:0">Цены для клиентов</h3><button type="button" class="sm" id="p-calc">Рассчитать от закупки</button></div>
+  <div class="f2">${field('p-dealer','Дилерская',p.priceDealer||'','number','min="0" step="any" inputmode="decimal"')}${field('p-opt','Оптовая',p.priceOpt||'','number','min="0" step="any" inputmode="decimal"')}${field('p-price','Розничная',p.price||'','number','min="0" step="any" inputmode="decimal"')}</div>
+  <p class="note" id="p-mk" style="margin:0"></p>
+  <div class="f2">${field('p-stock','Остаток',p.stock??0,'number','step="any"')}${field('p-min','Минимальный остаток',p.min,'number','min="0" step="any"')}</div>${foot(!!id)}`,
+  ()=>{save('products',{...p,id:p.id||uid(),name:val('p-name'),sku:val('p-sku'),unit:val('p-unit')||'шт',size:val('p-size'),cost:+val('p-cost')||0,priceDealer:+val('p-dealer')||0,priceOpt:+val('p-opt')||0,price:+val('p-price')||0,stock:+val('p-stock')||0,min:+val('p-min')||0,categoryId:$('#p-cat').value})},
   ()=>delWithUndo('products',p,'Товар'));
+  const M=markups();$('#p-mk').textContent=`Наценки от закупки: дилер +${M.dealer}%, опт +${M.opt}%, розница +${M.retail}%. Меняются в «Импорт» и «Прайс-лист».`;
+  $('#p-calc').onclick=()=>{const c=+val('p-cost');if(!c){toast('Сначала укажите закупочную цену');$('#p-cost').focus();return}
+    $('#p-dealer').value=fromCost(c,M.dealer);$('#p-opt').value=fromCost(c,M.opt);$('#p-price').value=fromCost(c,M.retail)};
 }
 function editDeal(id,stage){
   const fm0=$('#f-mgr').value;
   const d=S.deals.get(id)||{stage:stage||'lead',date:today(),items:[],managerId:fm0&&fm0!=='-'?fm0:''};
   const prods=sorted('products').sort((a,b)=>a.name.localeCompare(b.name,'ru'));
   const clients=sorted('clients').sort((a,b)=>(a.company||a.name).localeCompare(b.company||b.name,'ru'));
-  const itemRow=i=>`<div class="item"><select class="i-p" aria-label="Товар"><option value="">— товар —</option>${prods.map(p=>`<option value="${esc(p.id)}" ${p.id===i.pid?'selected':''}>${esc(p.name)} (${num(p.stock)})</option>`).join('')}</select><input class="i-q" type="number" min="0" step="any" value="${esc(i.qty??1)}" aria-label="Количество"><input class="i-pr" type="number" min="0" step="any" value="${esc(i.price??'')}" aria-label="Цена"><button type="button" class="ghost i-x" aria-label="Убрать позицию">✕</button></div>`;
+  const itemRow=i=>`<div class="item"><select class="i-p" aria-label="Товар"><option value="">— товар —</option>${prods.map(p=>`<option value="${esc(p.id)}" ${p.id===i.pid?'selected':''}>${esc(p.name)}${p.size?' '+esc(p.size):''} (${num(p.stock)})</option>`).join('')}</select><input class="i-q" type="number" min="0" step="any" value="${esc(i.qty??1)}" aria-label="Количество"><input class="i-pr" type="number" min="0" step="any" value="${esc(i.price??'')}" aria-label="Цена"><button type="button" class="ghost i-x" aria-label="Убрать позицию">✕</button></div>`;
   open(`<h2>${id?'Сделка':'Новая сделка'}</h2><div class="f2">${field('d-title','Название',d.title,'text','required placeholder="Например, поставка в магазин"')}
   <label>Клиент<select id="d-client"><option value="">— без клиента —</option>${clients.map(c=>`<option value="${esc(c.id)}" ${c.id===d.clientId?'selected':''}>${esc(c.company||c.name)}</option>`).join('')}</select></label>
   <label>Этап<select id="d-stage">${STAGES.map(([k,n])=>`<option value="${k}" ${k===d.stage?'selected':''}>${n}</option>`).join('')}</select></label>${field('d-date','Дата',d.date,'date')}<label>Ответственный менеджер<select id="d-mgr"><option value="">— не назначен —</option>${mgrOpts(d.managerId)}</select></label></div>
@@ -534,10 +549,13 @@ function editDeal(id,stage){
     saveDeal({...d,id:d.id||uid(),title:val('d-title'),clientId:$('#d-client').value,managerId:$('#d-mgr').value,stage:$('#d-stage').value,date:val('d-date')||today(),note:val('d-note'),items},id?d:null);
   },()=>delWithUndo('deals',d,'Сделка'));
   const recalc=()=>{let s=0;frm.querySelectorAll('.item').forEach(r=>s+=(+r.querySelector('.i-q').value||0)*(+r.querySelector('.i-pr').value||0));$('#d-tot').textContent='Итого: '+money(s)};
-  $('#d-client').addEventListener('change',e=>{const c=S.clients.get(e.target.value);if(c?.managerId&&!$('#d-mgr').value)$('#d-mgr').value=c.managerId});
+  $('#d-client').addEventListener('change',e=>{const c=S.clients.get(e.target.value);if(c?.managerId&&!$('#d-mgr').value)$('#d-mgr').value=c.managerId;
+    // a new client means a new price level: reprice the chosen items
+    let n=0;frm.querySelectorAll('.item').forEach(r=>{const p=S.products.get(r.querySelector('.i-p').value);if(p){r.querySelector('.i-pr').value=clientPrice(p,e.target.value);n++}});
+    if(n)toast('Цены пересчитаны: '+PT[c?.priceType||'retail']);recalc()});
   const box=$('#d-items');
   box.addEventListener('input',recalc);
-  box.addEventListener('change',e=>{if(e.target.classList.contains('i-p')){const p=S.products.get(e.target.value);const pr=e.target.closest('.item').querySelector('.i-pr');if(p)pr.value=p.price;recalc()}});
+  box.addEventListener('change',e=>{if(e.target.classList.contains('i-p')){const p=S.products.get(e.target.value);const pr=e.target.closest('.item').querySelector('.i-pr');if(p)pr.value=clientPrice(p,$('#d-client').value);recalc()}});
   box.addEventListener('click',e=>{if(e.target.closest('.i-x')){e.target.closest('.item').remove();recalc()}});
   $('#d-add').onclick=()=>{box.insertAdjacentHTML('beforeend',itemRow({}));recalc()};
   recalc();
@@ -574,7 +592,7 @@ $('#cur').addEventListener('change',e=>{cur=e.target.value;ls.set('crm_cur',cur)
 function csv(rows){return rows.map(r=>r.map(v=>{v=String(v??'');return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(';')).join('\n')}
 async function copy(t,msg){try{await navigator.clipboard.writeText(t);toast(msg)}catch(e){toast('Буфер обмена недоступен')}}
 $('#csv-c').onclick=()=>copy(csv([['Контакт','Компания','Телефон','Email','Город','Заметки'],...sorted('clients').map(c=>[c.name,c.company,c.phone,c.email,c.city,c.note])]),'Клиенты скопированы в CSV');
-$('#csv-p').onclick=()=>copy(csv([['Товар','Артикул','Ед.','Закупка','Цена','Остаток','Минимум'],...sorted('products').map(p=>[p.name,p.sku,p.unit,p.cost,p.price,p.stock,p.min])]),'Товары скопированы в CSV');
+$('#csv-p').onclick=()=>copy(csv([['Товар','Размер','Артикул','Ед.','Закупка','Дилер','Опт','Розница','Остаток','Минимум'],...sorted('products').map(p=>[p.name,p.size,p.sku,p.unit,p.cost,p.priceDealer,p.priceOpt,p.price,p.stock,p.min])]),'Товары скопированы в CSV');
 addEventListener('claude:export',e=>{
   e.detail.setRows('#clients',sorted('clients').map(c=>({'Контакт':c.name,'Компания':c.company||'','Телефон':c.phone||'','Email':c.email||'','Город':c.city||'','Заметки':c.note||''})));
   e.detail.setRows('#products',sorted('products').map(p=>({'Товар':p.name,'Артикул':p.sku||'','Закупка':String(p.cost),'Цена':String(p.price),'Остаток':String(p.stock)})));
@@ -583,8 +601,10 @@ addEventListener('claude:export',e=>{
 });
 
 /* ---------- product import ---------- */
-const HDR={sub:/^(подгр|подкат|подразд)/i,group:/^(групп|категор|раздел)/i,name:/наимен|назв|товар|product|name/i,sku:/артик|код|sku|article/i,unit:/^ед|единиц|unit/i,cost:/закуп|cost|себест/i,price:/цена|стоим|price|розн/i,min:/^мин/i,stock:/остат|кол-?во|налич|stock|qty/i};
-const toNum=v=>{const t=String(v??'').replace(/[\s\u00a0]/g,'').replace(/(руб|р\.|₽|от|от:|₸|\$|€)/gi,'').replace(',','.');const n=parseFloat(t);return isFinite(n)?n:0};
+const HDR={sub:/^(подгр|подкат|подразд)/i,group:/^(групп|категор|раздел)/i,name:/наимен|назв|товар|product|name/i,sku:/артик|код|sku|article/i,unit:/^ед|единиц|unit/i,size:/^(диам|размер|ду(?![а-яё])|dn(?![a-z])|size)/i,cost:/закуп|cost|себест/i,dealer:/дилер|dealer/i,opt:/опт|wholesale/i,price:/розн|цена|стоим|price|retail/i,min:/^мин/i,stock:/остат|кол-?во|налич|stock|qty/i};
+const toNum=v=>{let t=String(v??'').replace(/[\s\u00a0]/g,'').replace(/(руб|р\.|₽|от|от:|₸|\$|€)/gi,'');
+  // 1,120 or 1,120.50 = thousands separator; 450,50 = decimal comma
+  t=/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)?t.replace(/,/g,''):t.replace(',','.');const n=parseFloat(t);return isFinite(n)?n:0};
 function parseTable(text){
   const first=text.split(/\r?\n/).find(l=>l.trim())||'';
   const d=first.includes('\t')?'\t':first.includes(';')?';':',';
@@ -601,9 +621,19 @@ function parseTable(text){
   else{const n=rows[0].length,num=[...Array(n)].map((_,j)=>rows.filter(r=>toNum(r[j])>0&&/\d/.test(r[j])).length);
     map.name=rows[0].findIndex((x,j)=>num[j]<rows.length/2&&x.trim().length>3);const pi=num.lastIndexOf(Math.max(...num));if(pi>=0&&pi!==map.name)map.price=pi}
   const g=(r,k)=>String(r[map[k]]??'').trim();
-  return body.map(r=>({group:g(r,'group'),sub:g(r,'sub'),name:g(r,'name'),sku:g(r,'sku'),unit:g(r,'unit'),price:toNum(r[map.price]),cost:toNum(r[map.cost]),stock:toNum(r[map.stock]),min:toNum(r[map.min])})).filter(x=>x.name||x.group);
+  return body.map(r=>({group:g(r,'group'),sub:g(r,'sub'),name:g(r,'name'),sku:g(r,'sku'),unit:g(r,'unit'),size:g(r,'size'),dealer:toNum(r[map.dealer]),opt:toNum(r[map.opt]),price:toNum(r[map.price]),cost:toNum(r[map.cost]),stock:toNum(r[map.stock]),min:toNum(r[map.min])})).filter(x=>x.name||x.group);
 }
 let impRows=[];
+const mkInputs=()=>{const M=markups();return [['dealer','дилер'],['opt','опт'],['retail','розница']].map(([k,n])=>`<label style="display:flex;flex-direction:row;align-items:center;gap:4px">${n} +<input class="mk" data-mk="${k}" type="number" step="any" value="${M[k]}" style="width:64px">%</label>`).join('')};
+const readMk=()=>{const M=markups();frm.querySelectorAll('.mk').forEach(i=>M[i.dataset.mk]=+i.value||0);ls.set('crm_mk',JSON.stringify(M));return M};
+// prices of one import row after the "price is purchase" switch and the markup fill-in
+function levels(r){
+  const as=$('#imp-as')?.value,auto=$('#imp-auto')?.checked,M=markups();
+  let cost=r.cost,price=r.price;if(as==='cost'&&!cost){cost=price;price=0}
+  let priceDealer=r.dealer||0,priceOpt=r.opt||0;
+  if(auto&&cost){priceDealer||=fromCost(cost,M.dealer);priceOpt||=fromCost(cost,M.opt);price||=fromCost(cost,M.retail)}
+  return{cost,priceDealer,priceOpt,price};
+}
 function rImp(){
   const el=$('#imp-prev');
   if(!impRows.length){el.innerHTML='<p class="muted" style="padding:10px;margin:0">Вставьте список и нажмите «Разобрать».</p>';$('#imp-go').disabled=true;return}
@@ -611,26 +641,28 @@ function rImp(){
   const items=impRows.filter(r=>r.name),upd=items.filter(r=>r.sku&&skus.has(r.sku.toLowerCase())).length;
   const groups=new Set(impRows.filter(r=>r.group).map(r=>r.group+'\u0000'+r.sub));
   const hasG=groups.size>0;
-  el.innerHTML=`<table><thead><tr>${hasG?'<th>Группа</th>':''}<th>Название</th><th>Артикул</th><th>Ед.</th><th class="n">Цена</th></tr></thead><tbody>${impRows.slice(0,200).map(r=>`<tr>${hasG?`<td class="muted">${esc(r.group)}${r.sub?' / '+esc(r.sub):''}</td>`:''}<td>${r.name?esc(r.name):'<span class="muted">— только группа —</span>'}</td><td class="muted">${esc(r.sku)}</td><td>${esc(r.unit)}</td><td class="n">${r.price?num(r.price):r.cost?num(r.cost):'—'}</td></tr>`).join('')}</tbody></table>${impRows.length>200?`<p class="muted" style="padding:8px">…и ещё ${impRows.length-200}</p>`:''}`;
+  el.innerHTML=`<table><thead><tr>${hasG?'<th>Группа</th>':''}<th>Название</th><th>Размер</th><th>Артикул</th><th class="n">Закупка</th><th class="n">Дилер</th><th class="n">Опт</th><th class="n">Розница</th></tr></thead><tbody>${impRows.slice(0,200).map(r=>{const v=levels(r),f=x=>x?num(x):'—';return `<tr>${hasG?`<td class="muted">${esc(r.group)}${r.sub?' / '+esc(r.sub):''}</td>`:''}<td>${r.name?esc(r.name):'<span class="muted">— только группа —</span>'}</td><td>${esc(r.size)}</td><td class="muted">${esc(r.sku)}</td><td class="n">${f(v.cost)}</td><td class="n">${f(v.priceDealer)}</td><td class="n">${f(v.priceOpt)}</td><td class="n">${f(v.price)}</td></tr>`}).join('')}</tbody></table>${impRows.length>200?`<p class="muted" style="padding:8px">…и ещё ${impRows.length-200}</p>`:''}`;
   $('#imp-sum').textContent=`Товаров ${items.length}: новых ${items.length-upd}, обновится по артикулу ${upd}.`+(hasG?` Групп и подгрупп в файле: ${groups.size}.`:'');
   $('#imp-go').disabled=false;$('#imp-go').textContent=items.length?'Загрузить '+items.length:'Загрузить группы';
 }
 function openImport(){
   impRows=[];
   open(`<h2>Импорт товаров</h2><div class="imp" style="display:grid;gap:12px">
-  <p class="muted" style="margin:0">Загрузите файл Excel (как в «Скачать Excel»: Группа, Подгруппа, Наименование, Артикул, Ед., Закупка, Цена, Остаток) или вставьте таблицу. Если это просто текст со страницы каталога, нажмите «Разобрать с ИИ».</p>
+  <p class="muted" style="margin:0">Загрузите файл Excel (как в «Скачать Excel»: Группа, Подгруппа, Наименование, Размер, Артикул, Ед., Закупка, Дилер, Опт, Розница, Остаток) или вставьте таблицу. Если это просто текст со страницы каталога, нажмите «Разобрать с ИИ».</p>
   <textarea id="imp-text" placeholder="Наименование	Артикул	Ед.	Цена"></textarea>
   <label>или файл Excel / CSV<input id="imp-file" type="file" accept=".xlsx,.xls,.csv,.txt,.tsv"></label>
   <label>Товары без группы в файле положить в<select id="imp-cat"><option value="">— без группы —</option>${catOpts(curCat)}</select></label>
   <div class="bar" style="margin:0"><button type="button" id="imp-parse">Разобрать таблицу</button><button type="button" id="imp-ai">Разобрать с ИИ</button>
   <label style="display:flex;flex-direction:row;align-items:center;gap:6px;margin-left:auto">Цена из списка —<select id="imp-as" style="width:auto"><option value="price">цена продажи</option><option value="cost">закупочная</option></select></label></div>
+  <div class="bar" style="margin:0;font-size:14px"><label style="display:flex;flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="imp-auto" style="width:auto" checked> Пустые цены рассчитать от закупки:</label>${mkInputs()}</div>
   <p id="imp-sum" class="muted" style="margin:0"></p>
   <div class="prev" id="imp-prev"></div></div>
   <div class="dfoot"><button type="button" id="f-cancel">Отмена</button><button class="pri" type="button" id="imp-go" disabled>Загрузить</button></div>`,null,null);
   rImp();
+  frm.querySelectorAll('.mk,#imp-auto,#imp-as').forEach(i=>i.addEventListener('change',()=>{readMk();rImp()}));
   $('#imp-parse').onclick=()=>{impRows=parseTable($('#imp-text').value);$('#imp-sum').textContent=impRows.length?'':'Не удалось найти таблицу — попробуйте «Разобрать с ИИ».';rImp()};
   $('#imp-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;const buf=await f.arrayBuffer();let t;
-    if(/\.xlsx?$/i.test(f.name)){try{const X=await xlsxLib(),wb=X.read(buf,{type:'array'});const sh=wb.Sheets[wb.SheetNames.find(n=>/товар|номенкл/i.test(n))||wb.SheetNames[0]];t=X.utils.sheet_to_csv(sh,{FS:'\t',blankrows:false})}catch(err){toast('Не удалось прочитать Excel: '+(err.message||err));return}}
+    if(/\.xlsx?$/i.test(f.name)){try{const X=await xlsxLib(),wb=X.read(buf,{type:'array'});const sh=wb.Sheets[wb.SheetNames.find(n=>/товар|номенкл/i.test(n))||wb.SheetNames[0]];t=X.utils.sheet_to_csv(sh,{FS:'\t',blankrows:false,rawNumbers:true})}catch(err){toast('Не удалось прочитать Excel: '+(err.message||err));return}}
     else{t=new TextDecoder('utf-8').decode(buf);if((t.match(/\uFFFD/g)||[]).length>3)t=new TextDecoder('windows-1251').decode(buf)}
     $('#imp-text').value=t;impRows=parseTable(t);if(!impRows.length)toast('В файле не нашлось таблицы с товарами');rImp()};
   $('#imp-ai').onclick=async()=>{const text=$('#imp-text').value.trim();if(!text){toast('Сначала вставьте текст');return}
@@ -655,10 +687,10 @@ function openImport(){
       if(error){fail('Группы не загрузились',error);b.disabled=false;b.textContent='Повторить';return}
       for(const o of part)S.categories.set(o.id,o)}
     // 2) products
-    const as=$('#imp-as').value,skus=new Map(sorted('products').filter(p=>p.sku).map(p=>[p.sku.toLowerCase(),p]));
-    const out=impRows.map((r,i)=>[r,cats[i]]).filter(([r])=>r.name).map(([r,categoryId])=>{const old=r.sku&&skus.get(r.sku.toLowerCase());const price=as==='cost'?(r.price||r.cost):r.price;
-      if(old)return{...old,name:r.name||old.name,unit:r.unit||old.unit,categoryId:categoryId||old.categoryId||'',...(as==='cost'?{cost:price||old.cost}:{price:price||old.price,cost:r.cost||old.cost}),...(r.stock?{stock:r.stock}:{}),...(r.min?{min:r.min}:{})};
-      return{id:uid(),name:r.name,sku:r.sku,unit:r.unit||'шт',price:as==='cost'?0:price,cost:as==='cost'?price:(r.cost||0),stock:r.stock||0,min:r.min||0,categoryId}});
+    readMk();const skus=new Map(sorted('products').filter(p=>p.sku).map(p=>[p.sku.toLowerCase(),p]));
+    const out=impRows.map((r,i)=>[r,cats[i]]).filter(([r])=>r.name).map(([r,categoryId])=>{const old=r.sku&&skus.get(r.sku.toLowerCase()),v=levels(r);
+      if(old){const o={...old,name:r.name||old.name,size:r.size||old.size||'',unit:r.unit||old.unit,categoryId:categoryId||old.categoryId||''};for(const k in v)if(v[k])o[k]=v[k];if(r.stock)o.stock=r.stock;if(r.min)o.min=r.min;return o}
+      return{id:uid(),name:r.name,sku:r.sku,size:r.size,unit:r.unit||'шт',...v,stock:r.stock||0,min:r.min||0,categoryId}});
     for(let i=0;i<out.length;i+=200){const part=out.slice(i,i+200);const {error}=await sb.from('products').upsert(part.map(o=>toRow('products',o)));
       if(error){fail('Импорт прервался',error);b.disabled=false;b.textContent='Повторить';return}
       for(const o of part)S.products.set(o.id,o)}
@@ -669,14 +701,42 @@ let xlsxP=null;
 const xlsxLib=()=>xlsxP||=new Promise((ok,no)=>{if(window.XLSX)return ok(window.XLSX);const sc=document.createElement('script');sc.src='/vendor/xlsx.full.min.js';sc.onload=()=>ok(window.XLSX);sc.onerror=()=>{xlsxP=null;no(new Error('библиотека Excel не загрузилась'))};document.head.append(sc)});
 $('#xls-p').onclick=async()=>{
   let X;try{X=await xlsxLib()}catch(e){toast(e.message);return}
-  const H=['Группа','Подгруппа','Наименование','Артикул','Ед.','Закупка','Цена','Остаток','Мин. остаток'];
+  const H=['Группа','Подгруппа','Наименование','Размер','Артикул','Ед.','Закупка','Дилер','Опт','Розница','Остаток','Мин. остаток'];
   const split=id=>{const c=S.categories.get(id);if(!c)return['',''];const p=c.parentId&&S.categories.get(c.parentId);return p?[p.name,c.name]:[c.name,'']};
   const rows=[],used=new Set();
-  for(const p of sorted('products').sort((a,b)=>catPath(a.categoryId).localeCompare(catPath(b.categoryId),'ru')||a.name.localeCompare(b.name,'ru'))){used.add(p.categoryId);rows.push([...split(p.categoryId),p.name,p.sku||'',p.unit||'шт',+p.cost||0,+p.price||0,+p.stock||0,+p.min||0])}
+  for(const p of sorted('products').sort((a,b)=>catPath(a.categoryId).localeCompare(catPath(b.categoryId),'ru')||a.name.localeCompare(b.name,'ru'))){used.add(p.categoryId);rows.push([...split(p.categoryId),p.name,p.size||'',p.sku||'',p.unit||'шт',+p.cost||0,+p.priceDealer||0,+p.priceOpt||0,+p.price||0,+p.stock||0,+p.min||0])}
   // groups without products still go to the file, so the nomenclature survives a round trip
-  for(const g of kids(''))for(const c of [g,...kids(g.id)])if(!used.has(c.id)&&!(c===g&&kids(g.id).length))rows.push([...split(c.id),'','','','','','',''])
-  const ws=X.utils.aoa_to_sheet([H,...rows]);ws['!cols']=[{wch:34},{wch:34},{wch:44},{wch:14},{wch:6},{wch:10},{wch:10},{wch:9},{wch:12}];ws['!autofilter']={ref:'A1:I'+(rows.length+1)};
+  for(const g of kids(''))for(const c of [g,...kids(g.id)])if(!used.has(c.id)&&!(c===g&&kids(g.id).length))rows.push([...split(c.id),...Array(10).fill('')])
+  const ws=X.utils.aoa_to_sheet([H,...rows]);ws['!cols']=[{wch:34},{wch:34},{wch:44},{wch:12},{wch:14},{wch:6},{wch:10},{wch:10},{wch:10},{wch:10},{wch:9},{wch:12}];ws['!autofilter']={ref:'A1:L'+(rows.length+1)};
   const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'Товары');X.writeFile(wb,'nomenklatura-'+today()+'.xlsx');
+};
+
+/* ---------- price lists for clients ---------- */
+$('#pl-p').onclick=()=>{
+  open(`<h2>Прайс-лист для клиентов</h2><div class="f2"><label>Цены<select id="pl-t">${Object.entries(PT).map(([k,n])=>`<option value="${k}">${n}</option>`).join('')}</select></label>
+  <label>Группа<select id="pl-c"><option value="">Все группы</option>${kids('').map(g=>`<option value="${esc(g.id)}" ${g.id===curCat||S.categories.get(curCat)?.parentId===g.id?'selected':''}>${esc(g.name)}</option>`).join('')}</select></label></div>
+  <label style="display:flex;flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="pl-stock" style="width:auto"> Только товары в наличии</label>
+  <div class="bar" style="margin:0;font-size:14px"><span>Наценки от закупки (для «Рассчитать» и импорта):</span>${mkInputs()}<button type="button" class="sm" id="pl-recalc">Пересчитать цены группы</button></div>
+  <p class="note" style="margin:0">В прайс не попадают закупочные цены и остатки. Товары без цены выбранного типа берут розничную.</p>
+  <div class="dfoot"><button type="button" id="f-cancel">Отмена</button><button class="pri" type="button" id="pl-go">Скачать Excel</button></div>`,null,null);
+  frm.querySelectorAll('.mk').forEach(i=>i.addEventListener('change',readMk));
+  const pick=()=>{const cid=$('#pl-c').value;return sorted('products').filter(p=>inCat(p,cid)&&(!$('#pl-stock').checked||+p.stock>0))};
+  $('#pl-recalc').onclick=async()=>{const M=readMk(),list=pick().filter(p=>+p.cost);if(!list.length){toast('В группе нет товаров с закупочной ценой');return}
+    if(!confirm(`Пересчитать дилерскую, оптовую и розничную цены у ${list.length} товаров от закупки (дилер +${M.dealer}%, опт +${M.opt}%, розница +${M.retail}%)?`))return;
+    const out=list.map(p=>({...p,priceDealer:fromCost(p.cost,M.dealer),priceOpt:fromCost(p.cost,M.opt),price:fromCost(p.cost,M.retail)}));
+    for(let i=0;i<out.length;i+=200){const part=out.slice(i,i+200);const {error}=await sb.from('products').upsert(part.map(o=>toRow('products',o)));if(error){fail('Не сохранилось',error);return}for(const o of part)S.products.set(o.id,o)}
+    render();toast('Цены пересчитаны: '+out.length)};
+  $('#pl-go').onclick=async()=>{
+    let X;try{X=await xlsxLib()}catch(e){toast(e.message);return}
+    const t=$('#pl-t').value,cid=$('#pl-c').value,list=pick();
+    if(!list.length){toast('Нет товаров для прайса');return}
+    const order=[];for(const g of kids(''))order.push(g.id,...kids(g.id).map(c=>c.id));
+    const pos=id=>{const i=order.indexOf(id);return i<0?1e9:i};
+    list.sort((a,b)=>pos(a.categoryId)-pos(b.categoryId)||a.name.localeCompare(b.name,'ru')||String(a.size||'').localeCompare(String(b.size||''),'ru',{numeric:true}));
+    const aoa=[[`Прайс-лист — ${({retail:'розничные',opt:'оптовые',dealer:'дилерские'})[t]} цены`+(cid?': '+S.categories.get(cid).name:'')],[`Цены в ${cur}, на ${fdate(today())}`],[],['Наименование','Размер','Артикул','Ед.','Цена']];
+    let last=null;for(const p of list){const g=catPath(p.categoryId)||'Прочее';if(g!==last){aoa.push([g]);last=g}aoa.push([p.name,p.size||'',p.sku||'',p.unit||'шт',levelPrice(p,t)])}
+    const ws=X.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:56},{wch:14},{wch:14},{wch:6},{wch:12}];
+    const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'Прайс');X.writeFile(wb,`prais-${t}-${today()}.xlsx`);dlg.close()};
 };
 
 /* ---------- assistant ---------- */

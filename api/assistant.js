@@ -19,6 +19,8 @@ async function sb(path, token, init = {}) {
   return r.json();
 }
 
+const PT = { retail: 'розница', opt: 'опт', dealer: 'дилер' };
+
 function context(d, currency) {
   const mgr = Object.fromEntries(d.managers.map(m => [m.id, m.name]));
   const prod = Object.fromEntries(d.products.map(p => [p.id, p.name]));
@@ -28,10 +30,10 @@ function context(d, currency) {
   lines.push(`Валюта: ${currency}. Сегодня: ${new Date().toISOString().slice(0, 10)}.`);
   lines.push('\n# Менеджеры');
   for (const m of d.managers) lines.push(`- ${m.name}${m.role ? ' (' + m.role + ')' : ''}${m.phone ? ', ' + m.phone : ''}`);
-  lines.push('\n# Товары (название | артикул | ед. | закупка | цена | остаток | минимум)');
-  for (const p of d.products) lines.push(`- ${p.name} | ${p.sku || ''} | ${p.unit} | ${+p.cost} | ${+p.price} | ${+p.stock} | ${+p.min}`);
-  lines.push('\n# Клиенты (клиент | контакт | телефон | город | менеджер | заметки)');
-  for (const c of d.clients) lines.push(`- ${c.company || c.name} | ${c.name} | ${c.phone || ''} | ${c.city || ''} | ${mgr[c.manager_id] || 'не назначен'} | ${(c.note || '').slice(0, 200)}`);
+  lines.push('\n# Товары (название | размер | артикул | ед. | закупка | дилер | опт | розница | остаток | минимум)');
+  for (const p of d.products) lines.push(`- ${p.name} | ${p.size || ''} | ${p.sku || ''} | ${p.unit} | ${+p.cost} | ${+p.price_dealer} | ${+p.price_opt} | ${+p.price} | ${+p.stock} | ${+p.min}`);
+  lines.push('\n# Клиенты (клиент | контакт | телефон | город | менеджер | тип цены | заметки)');
+  for (const c of d.clients) lines.push(`- ${c.company || c.name} | ${c.name} | ${c.phone || ''} | ${c.city || ''} | ${mgr[c.manager_id] || 'не назначен'} | ${PT[c.price_type] || 'розница'} | ${(c.note || '').slice(0, 200)}`);
   lines.push('\n# Сделки (дата | название | клиент | менеджер | этап | сумма | позиции)');
   for (const x of d.deals) {
     const items = (x.items || []).map(i => `${prod[i.pid] || 'товар'} ×${i.qty} по ${i.price}`).join('; ');
@@ -112,8 +114,8 @@ export default async function handler(req, res) {
     if (member !== true) return res.status(403).json({ error: 'У вас нет доступа к CRM.' });
     const [managers, products, clients, deals] = await Promise.all([
       sb('/rest/v1/managers?select=id,name,role,phone&limit=200', token),
-      sb('/rest/v1/products?select=id,name,sku,unit,cost,price,stock,min&limit=1000', token),
-      sb('/rest/v1/clients?select=id,name,company,phone,city,note,manager_id&limit=1000', token),
+      sb('/rest/v1/products?select=id,name,sku,size,unit,cost,price,price_opt,price_dealer,stock,min&limit=1000', token),
+      sb('/rest/v1/clients?select=id,name,company,phone,city,note,manager_id,price_type&limit=1000', token),
       sb('/rest/v1/deals?select=title,client_id,manager_id,stage,date,note,items&order=date.desc&limit=400', token),
     ]);
     data = { managers, products, clients, deals };
@@ -123,6 +125,7 @@ export default async function handler(req, res) {
 
   const system = `Ты помощник менеджеров по продажам в CRM оптовой торговли. Отвечай по-русски, коротко и по делу.
 Опирайся только на данные CRM ниже; если данных не хватает, так и скажи и не выдумывай цифры, имена и цены.
+У каждого клиента свой тип цены (розница, опт или дилер): в предложениях и счетах бери цену товара этого типа, а закупочные цены клиентам не называй.
 Суммы считай аккуратно и указывай валюту. Можешь писать письма, коммерческие предложения, планы звонков и закупок.
 Ты не можешь сам менять данные в CRM — подскажи менеджеру, что сделать.
 
