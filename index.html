@@ -372,12 +372,15 @@ const myViews=()=>ROLE_VIEWS[ROLE]||['products'];
 const USERS=new Map();
 const later=()=>{clearTimeout(rT);rT=setTimeout(render,60)};
 async function loadAll(){
+  // one table that fails to load must not take the whole CRM down: load the rest and say which one failed
+  const bad=[];
   for(const col of COLS){
     const {data,error}=await sb.from(col).select('*').range(0,9999);
-    if(error)throw error;
+    if(error){if(col==='activities'||col==='categories'){bad.push(col);continue}throw error}
     if(col==='products'){COSTS.clear();const c=await sb.from('product_costs').select('*').range(0,99999);for(const r of c.data||[])COSTS.set(r.product_id,+r.cost||0)}
     S[col].clear();for(const r of data)S[col].set(r.id,fromRow(col,r));
   }
+  if(bad.length)toast('Часть данных не загрузилась ('+bad.join(', ')+'), остальное работает');
   const {data:u}=await sb.from('crm_users').select('*').order('created_at');
   USERS.clear();for(const r of u||[])USERS.set(r.email,r);
 }
