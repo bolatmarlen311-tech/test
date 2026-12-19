@@ -87,6 +87,8 @@ dialog::backdrop{background:rgba(10,20,25,.5)}
 .tot{font:600 24px "Source Serif 4",Georgia,serif;text-align:right}
 .dfoot{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
 .dfoot .del{margin-right:auto;color:var(--red)}
+body:not(.authed) main,body:not(.authed) nav,body:not(.authed) .meta{display:none}body.authed #auth{display:none}
+.authbox{max-width:440px;margin:0;padding-block:40px;display:grid;gap:14px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 8px 8px 16px;border-radius:6px;display:flex;gap:10px;align-items:center;z-index:9}
 #toast button{background:transparent;color:inherit;border-color:currentColor}
 #toast[hidden]{display:none}
@@ -103,7 +105,7 @@ dialog::backdrop{background:rgba(10,20,25,.5)}
       <div class="tab">CRM</div>
       <h1>Торговля</h1>
       <div class="meta">
-        <span id="status">Подключение…</span>
+        <span id="status"></span><button class="sm" id="logout">Выйти</button>
         <label style="flex-direction:row;display:flex;align-items:center;gap:6px">Валюта
           <select id="cur" style="width:auto"><option>₽</option><option>₸</option><option>$</option><option>€</option><option>сум</option><option>BYN</option></select>
         </label>
@@ -118,6 +120,17 @@ dialog::backdrop{background:rgba(10,20,25,.5)}
     </nav>
   </div>
 </header>
+
+<section id="auth" class="band">
+  <div class="wrap authbox">
+    <h2>Вход в CRM</h2>
+    <p class="muted">Войдите своим email и паролем. Первый, кто зарегистрируется и подтвердит email, станет администратором; остальных он добавляет во вкладке «Менеджеры».</p>
+    <label>Email<input id="a-email" type="email" autocomplete="email"></label>
+    <label>Пароль<input id="a-pass" type="password" autocomplete="current-password" minlength="6"></label>
+    <div class="bar" style="margin:0"><button class="pri" id="a-in">Войти</button><button id="a-up">Зарегистрироваться</button><button id="a-out" class="ghost" hidden>Выйти</button></div>
+    <p id="a-msg" role="status"></p>
+  </div>
+</section>
 
 <main class="band">
 <div class="wrap">
@@ -161,6 +174,12 @@ dialog::backdrop{background:rgba(10,20,25,.5)}
 <section id="v-managers" hidden>
   <div class="bar"><h2>Менеджеры</h2><button class="pri" id="add-manager">Новый менеджер</button></div>
   <div class="scroll" id="managers"></div>
+  <div class="panel" id="access" style="margin-top:28px">
+    <h3>Доступ к CRM</h3>
+    <p class="muted" style="margin-top:0">Войти в CRM могут только эти email. Сотрудник регистрируется на странице входа с тем же адресом.</p>
+    <div class="bar" id="acc-add"><input id="acc-email" type="email" placeholder="email сотрудника" aria-label="Email сотрудника"><select id="acc-role" style="width:auto"><option value="manager">Менеджер</option><option value="admin">Администратор</option></select><button class="pri" id="acc-btn">Дать доступ</button></div>
+    <div id="acc-list"></div>
+  </div>
   <p class="note">Выручка — по сделкам на этапах «Оплачено» и «Отгружено». Конверсия — доля выигранных среди закрытых сделок менеджера.</p>
 </section>
 
@@ -170,6 +189,7 @@ dialog::backdrop{background:rgba(10,20,25,.5)}
 <dialog id="dlg"><div id="frm" class="frm"></div></dialog>
 <div id="toast" hidden role="status"><span id="toast-t"></span><button class="sm" id="toast-u">Отменить</button></div>
 
+<script src="vendor/supabase.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -180,7 +200,7 @@ const STAGES=[['lead','Новый лид'],['talk','Переговоры'],['inv
 const SN=Object.fromEntries(STAGES);
 const WON=['paid','shipped'],OPEN=['lead','talk','invoice'];
 const MON=['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
-let db=null,mode='loading',undo=null,toastT=0;
+let mode='loading',undo=null,toastT=0;
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 let cur=ls.get('crm_cur')||'₽';
 $('#cur').value=cur;
@@ -196,44 +216,74 @@ const mgrOpts=SEL=>`${sorted('managers').sort((a,b)=>a.name.localeCompare(b.name
 const cname=id=>{const c=S.clients.get(id);return c?(c.company||c.name):'Без клиента'};
 const sorted=col=>[...S[col].values()];
 
-/* ---------- storage ---------- */
-function persistLocal(){const o={};for(const c of COLS)o[c]=Object.fromEntries(S[c]);ls.set('crm_data',JSON.stringify(o))}
-function loadLocal(){try{const o=JSON.parse(ls.get('crm_data')||'{}');for(const c of COLS)for(const[k,v]of Object.entries(o[c]||{}))S[c].set(k,v)}catch(e){}}
+/* ---------- storage: Supabase ---------- */
+const SB_URL='https://kyyknmegwrnixvrabrvd.supabase.co',SB_KEY='sb_publishable__MItlRp4TtaqFOtSnxuP-Q_WKEt4RxF';
+const sb=window.supabase.createClient(SB_URL,SB_KEY);
+const FIELDS={managers:['id','name','role','phone','email'],clients:['id','name','company','phone','email','city','note','managerId','created'],products:['id','name','sku','unit','cost','price','stock','min'],deals:['id','title','clientId','managerId','stage','date','note','items','stockOut']};
+const snake=f=>f.replace(/[A-Z]/g,c=>'_'+c.toLowerCase());
+function toRow(col,o){const r={};for(const f of FIELDS[col]){let v=o[f];if(v===undefined)continue;if(v===''&&(/Id$/.test(f)||f==='date'||f==='created'))v=null;r[snake(f)]=v}return r}
+function fromRow(col,r){const o={};for(const f of FIELDS[col]){const v=r[snake(f)];o[f]=v===null?(/Id$/.test(f)?'':v):v}if(col==='products')for(const k of['cost','price','stock','min'])o[k]=+o[k]||0;return o}
+const fail=(what,e)=>{if(e)toast(what+': '+(e.message||e))};
 function save(col,obj){
   S[col].set(obj.id,obj);
-  if(db)db.doc(col+'/'+obj.id).set(obj).catch(e=>toast('Не сохранилось: '+(e.message||e)));
-  else if(mode==='local')persistLocal();
+  sb.from(col).upsert(toRow(col,obj)).then(({error})=>fail('Не сохранилось',error));
   render();
 }
 function remove(col,id){
   S[col].delete(id);
-  if(db)db.doc(col+'/'+id).delete().catch(e=>toast('Не удалилось: '+(e.message||e)));
-  else if(mode==='local')persistLocal();
+  sb.from(col).delete().eq('id',id).then(({error})=>fail('Не удалилось',error));
   render();
 }
 function setStatus(t){$('#status').textContent=t}
-function goLocal(why){
-  if(mode!=='loading')return;
-  mode='local';loadLocal();
-  setStatus(why||'Сохраняется только в этом браузере');
-  render();
-}
-const timer=setTimeout(()=>goLocal('Облако недоступно — сохраняется в этом браузере'),12000);
-(async()=>{
-  let d=null;
-  try{d=await window.claude?.use?.('db')}catch(e){}
-  if(!d){clearTimeout(timer);goLocal();return}
-  db=d;
-  let first=0;
+let me=null,isAdmin=false,channel=null,rT=0;
+const USERS=new Map();
+const later=()=>{clearTimeout(rT);rT=setTimeout(render,60)};
+async function loadAll(){
   for(const col of COLS){
-    db.collection(col).onSnapshot(snap=>{
-      if(mode==='loading'){clearTimeout(timer);mode='db';setStatus('Данные в облаке')}
-      S[col].clear();
-      for(const x of snap.docs)S[col].set(x.id,{...x.data(),id:x.id});
-      if(++first>=1)render();
-    },e=>{setStatus('Ошибка доступа к данным: '+(e.message||e))});
+    const {data,error}=await sb.from(col).select('*').range(0,9999);
+    if(error)throw error;
+    S[col].clear();for(const r of data)S[col].set(r.id,fromRow(col,r));
   }
-})();
+  const {data:u}=await sb.from('crm_users').select('*').order('created_at');
+  USERS.clear();for(const r of u||[])USERS.set(r.email,r);
+}
+function subscribe(){
+  channel?.unsubscribe();
+  channel=sb.channel('crm');
+  for(const t of [...COLS,'crm_users'])channel.on('postgres_changes',{event:'*',schema:'public',table:t},pl=>{
+    if(t==='crm_users'){if(pl.eventType==='DELETE')USERS.delete(pl.old.email);else USERS.set(pl.new.email,pl.new)}
+    else if(pl.eventType==='DELETE')S[t].delete(pl.old.id);else S[t].set(pl.new.id,fromRow(t,pl.new));
+    later();
+  });
+  channel.subscribe();
+}
+async function enter(session){
+  me=session?.user||null;
+  document.body.classList.toggle('authed',!!me);
+  if(!me){mode='loading';channel?.unsubscribe();for(const c of COLS)S[c].clear();USERS.clear();return}
+  setStatus(me.email);
+  const {data:ok,error}=await sb.rpc('is_crm_member');
+  if(error||!ok){document.body.classList.remove('authed');authMsg('У '+me.email+' нет доступа к CRM. Попросите администратора добавить этот email во вкладке «Менеджеры».',true);return}
+  const {data:adm}=await sb.rpc('is_crm_admin');isAdmin=!!adm;
+  try{await loadAll()}catch(e){toast('Не удалось загрузить данные: '+(e.message||e))}
+  mode='db';subscribe();render();
+}
+function authMsg(t,showOut){$('#a-msg').textContent=t;$('#a-out').hidden=!showOut}
+async function auth(kind){
+  const email=$('#a-email').value.trim().toLowerCase(),password=$('#a-pass').value;
+  if(!email||password.length<6){authMsg('Введите email и пароль не короче 6 символов');return}
+  authMsg(kind==='up'?'Регистрация…':'Вход…');
+  const r=kind==='up'?await sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}}):await sb.auth.signInWithPassword({email,password});
+  if(r.error){authMsg(r.error.message==='Invalid login credentials'?'Неверный email или пароль':r.error.message);return}
+  if(kind==='up'&&!r.data.session){authMsg('Мы отправили письмо на '+email+'. Подтвердите адрес по ссылке из письма, затем войдите.');return}
+  authMsg('');
+}
+$('#a-in').onclick=()=>auth('in');
+$('#a-up').onclick=()=>auth('up');
+$('#a-pass').addEventListener('keydown',e=>{if(e.key==='Enter')auth('in')});
+$('#a-out').onclick=$('#logout').onclick=async()=>{await sb.auth.signOut();authMsg('')};
+let lastUid=null;
+sb.auth.onAuthStateChange((ev,session)=>{const uid=session?.user?.id||null;if(uid===lastUid)return;lastUid=uid;setTimeout(()=>enter(session),0)});
 
 /* ---------- toast & undo ---------- */
 function toast(t,u){
@@ -279,7 +329,13 @@ function rMgrFilter(){
   el.innerHTML='<option value="">Все менеджеры</option><option value="-">Не назначен</option>'+mgrOpts(v);
   el.value=[...el.options].some(o=>o.value===v)?v:'';
 }
+function rAccess(){
+  $('#acc-add').hidden=!isAdmin;
+  const mine=me?.email?.toLowerCase();
+  $('#acc-list').innerHTML=`<table><tbody>${[...USERS.values()].map(u=>`<tr><td>${esc(u.email)}${u.email===mine?' <span class="pill">это вы</span>':''}</td><td>${u.role==='admin'?'Администратор':'Менеджер'}</td><td class="n">${isAdmin&&u.email!==mine?`<button class="sm ghost" data-unacc="${esc(u.email)}">Убрать</button>`:''}</td></tr>`).join('')}</tbody></table>`;
+}
 function rManagers(){
+  rAccess();
   const deals=sorted('deals'),list=sorted('managers').sort((a,b)=>a.name.localeCompare(b.name,'ru'));
   if(!list.length){$('#managers').innerHTML='<div class="empty">Менеджеров пока нет — нажмите «Новый менеджер»</div>';return}
   $('#managers').innerHTML=`<table class="stack"><thead><tr><th>Менеджер</th><th>Контакт</th><th class="n">Клиентов</th><th class="n">В работе</th><th class="n">Выручка</th><th class="n">Конверсия</th></tr></thead><tbody>${list.map(m=>{
@@ -419,6 +475,11 @@ $('#add-client').onclick=$('#ov-add-c').onclick=()=>editClient();
 $('#add-product').onclick=$('#ov-add-p').onclick=()=>editProduct();
 $('#add-deal').onclick=()=>editDeal();
 $('#add-manager').onclick=()=>editManager();
+$('#acc-btn').onclick=async()=>{const email=$('#acc-email').value.trim().toLowerCase(),role=$('#acc-role').value;if(!/^\S+@\S+\.\S+$/.test(email)){toast('Введите email');return}
+  const {error}=await sb.from('crm_users').upsert({email,role});if(error){fail('Не добавлен',error);return}
+  USERS.set(email,{email,role});$('#acc-email').value='';render();toast('Доступ выдан: '+email)};
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-unacc]');if(!b)return;const email=b.dataset.unacc;
+  const {error}=await sb.from('crm_users').delete().eq('email',email);if(error){fail('Не удалось',error);return}USERS.delete(email);render();toast('Доступ убран: '+email)});
 $('#f-mgr').addEventListener('change',render);
 for(const id of['q-deals','q-clients','q-products'])$('#'+id).addEventListener('input',render);
 document.addEventListener('click',e=>{
@@ -454,17 +515,19 @@ $('#seed').onclick=()=>{
   const C=[['Ирина Ковалёва','Магазин «У дома»','+7 555 010-21-33','Самара'],['Артём Белов','Кафе «Зерно»','+7 555 020-44-10','Казань'],['Наталья Ли','ООО «Восток-Опт»','+7 555 030-12-90','Новосибирск'],['Дмитрий Орлов','Сеть «Колос»','+7 555 040-77-01','Самара'],['Алия Сапарова','Пекарня «Хлебный двор»','+7 555 050-63-28','Уфа']].map(([name,company,phone,city])=>({id:uid(),name,company,phone,city,email:'',note:'',created:today()}));
   const M=[['Марина Соколова','Старший менеджер','+7 555 100-10-01'],['Тимур Ахметов','Менеджер по продажам','+7 555 100-10-02'],['Олег Власов','Менеджер по продажам','+7 555 100-10-03']].map(([name,role,phone])=>({id:uid(),name,role,phone,email:''}));
   C.forEach((c,i)=>c.managerId=M[[0,1,2,0,1][i]].id);
-  for(const m of M)save('managers',m);for(const p of P)save('products',p);for(const c of C)save('clients',c);
+  const batch={managers:M,products:P,clients:C};
   const n=new Date(),dd=(m,day)=>ymd(new Date(n.getFullYear(),n.getMonth()-m,Math.min(day,28)));
   const it=(pi,q)=>({pid:P[pi].id,qty:q,price:P[pi].price});
   const D=[['Еженедельная поставка',3,'shipped',dd(0,3),[it(2,120),it(3,60)]],['Кофе на месяц',1,'paid',dd(0,8),[it(0,6)]],['Пробная партия',0,'invoice',dd(0,10),[it(1,20),it(4,30)]],['Расширение ассортимента',2,'talk',dd(0,12),[it(0,10),it(1,30),it(5,80)]],['Мука для пекарни',4,'lead',dd(0,14),[it(3,150)]],['Поставка к сезону',3,'shipped',dd(1,15),[it(2,200),it(5,100)]],['Кофе и чай',1,'shipped',dd(2,9),[it(0,5),it(1,12)]],['Крупный опт',2,'lost',dd(1,20),[it(2,500)]],['Оптовый заказ',2,'paid',dd(3,11),[it(4,120),it(3,90)]]];
-  for(const[title,ci,stage,date,items]of D)save('deals',{id:uid(),title,clientId:C[ci].id,managerId:C[ci].managerId,stage,date,items,note:'',stockOut:false});
-  toast('Добавлен пример — его можно править или удалять');
+  batch.deals=D.map(([title,ci,stage,date,items])=>({id:uid(),title,clientId:C[ci].id,managerId:C[ci].managerId,stage,date,items,note:'',stockOut:false}));
+  (async()=>{for(const col of ['managers','products','clients','deals']){
+    for(const o of batch[col])S[col].set(o.id,o);
+    const {error}=await sb.from(col).upsert(batch[col].map(o=>toRow(col,o)));
+    if(error){fail('Пример не сохранился',error);return}
+  }render();toast('Добавлен пример — его можно править или удалять')})();
 };
 
 /* keep view across reloads */
-const hot=window.claude?.hot;
-if(hot){hot.snapshot?.(()=>({h:location.hash}));hot.ready?.(d=>{if(d?.h&&!location.hash)location.hash=d.h})}
 render();
 }
 </script>
