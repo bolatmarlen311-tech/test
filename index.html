@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CRM для торговли</title>
-<meta name="claude:search" content="CRM-система для торговли: клиенты, склад товаров с остатками и ценами, воронка сделок в виде канбан-доски от лида до отгрузки. Сделки собираются из позиций товаров, при отгрузке остатки списываются автоматически. На обзоре — выручка по месяцам, открытая воронка, лучшие клиенты и товары на исходе. Похоже на amoCRM или Битрикс24 в упрощённом виде.">
+<meta name="claude:search" content="CRM-система для торговли: клиенты, ответственные менеджеры, склад товаров с остатками и ценами, воронка сделок в виде канбан-доски от лида до отгрузки. Сделки собираются из позиций товаров, при отгрузке остатки списываются автоматически. На обзоре — выручка по месяцам, открытая воронка, лучшие клиенты и товары на исходе. Похоже на amoCRM или Битрикс24 в упрощённом виде.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
 <style>
@@ -114,6 +114,7 @@ dialog::backdrop{background:rgba(10,20,25,.5)}
       <a href="#pipeline">Воронка сделок</a>
       <a href="#clients">Клиенты</a>
       <a href="#products">Товары и склад</a>
+      <a href="#managers">Менеджеры</a>
     </nav>
   </div>
 </header>
@@ -136,12 +137,13 @@ dialog::backdrop{background:rgba(10,20,25,.5)}
     <div class="panel"><h3>Выручка по месяцам</h3><div class="rows" id="ov-months"></div><p class="note">Сделки на этапах «Оплачено» и «Отгружено», по дате сделки.</p></div>
     <div class="panel"><h3>Воронка сейчас</h3><div class="rows" id="ov-funnel"></div></div>
     <div class="panel"><h3>Лучшие клиенты</h3><div class="rows" id="ov-top"></div></div>
-    <div class="panel"><h3>Заканчиваются на складе</h3><div id="ov-low"></div></div>
+    <div class="panel"><h3>Выручка по менеджерам</h3><div class="rows" id="ov-mgr"></div></div>
+    <div class="panel" style="grid-column:1/-1"><h3>Заканчиваются на складе</h3><div id="ov-low"></div></div>
   </div>
 </section>
 
 <section id="v-pipeline" hidden>
-  <div class="bar"><h2>Воронка сделок</h2><input id="q-deals" type="search" placeholder="Поиск по сделкам и клиентам" aria-label="Поиск по сделкам"><button class="pri" id="add-deal">Новая сделка</button></div>
+  <div class="bar"><h2>Воронка сделок</h2><input id="q-deals" type="search" placeholder="Поиск по сделкам и клиентам" aria-label="Поиск по сделкам"><select id="f-mgr" aria-label="Менеджер" style="width:auto;flex:0 1 220px"><option value="">Все менеджеры</option></select><button class="pri" id="add-deal">Новая сделка</button></div>
   <div class="board" id="board"></div>
   <p class="note">Перетащите карточку в другую колонку или нажмите ← →. При переходе в «Отгружено» товары списываются со склада, при возврате — возвращаются.</p>
 </section>
@@ -156,6 +158,12 @@ dialog::backdrop{background:rgba(10,20,25,.5)}
   <div class="scroll" id="products"></div>
 </section>
 
+<section id="v-managers" hidden>
+  <div class="bar"><h2>Менеджеры</h2><button class="pri" id="add-manager">Новый менеджер</button></div>
+  <div class="scroll" id="managers"></div>
+  <p class="note">Выручка — по сделкам на этапах «Оплачено» и «Отгружено». Конверсия — доля выигранных среди закрытых сделок менеджера.</p>
+</section>
+
 </div>
 </main>
 
@@ -166,8 +174,8 @@ dialog::backdrop{background:rgba(10,20,25,.5)}
 {
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const COLS=['clients','products','deals'];
-const S={clients:new Map,products:new Map,deals:new Map};
+const COLS=['clients','products','deals','managers'];
+const S={clients:new Map,products:new Map,deals:new Map,managers:new Map};
 const STAGES=[['lead','Новый лид'],['talk','Переговоры'],['invoice','Счёт выставлен'],['paid','Оплачено'],['shipped','Отгружено'],['lost','Отказ']];
 const SN=Object.fromEntries(STAGES);
 const WON=['paid','shipped'],OPEN=['lead','talk','invoice'];
@@ -183,6 +191,8 @@ const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+Stri
 const today=()=>ymd(new Date());
 const fdate=s=>{if(!s)return'';const[y,m,d]=s.split('-');return +d+' '+MON[m-1]+' '+y};
 const dealSum=d=>(d.items||[]).reduce((a,i)=>a+(+i.qty||0)*(+i.price||0),0);
+const mname=id=>S.managers.get(id)?.name||'Не назначен';
+const mgrOpts=SEL=>`${sorted('managers').sort((a,b)=>a.name.localeCompare(b.name,'ru')).map(m=>`<option value="${esc(m.id)}" ${m.id===SEL?'selected':''}>${esc(m.name)}</option>`).join('')}`;
 const cname=id=>{const c=S.clients.get(id);return c?(c.company||c.name):'Без клиента'};
 const sorted=col=>[...S[col].values()];
 
@@ -252,7 +262,7 @@ function saveDeal(nd,old){
 }
 
 /* ---------- routing ---------- */
-const VIEWS=['overview','pipeline','clients','products'];
+const VIEWS=['overview','pipeline','clients','products','managers'];
 function route(){
   const h=location.hash.slice(1);const v=VIEWS.includes(h)?h:'overview';
   for(const x of VIEWS)$('#v-'+x).hidden=x!==v;
@@ -261,7 +271,27 @@ function route(){
 addEventListener('hashchange',route);route();
 
 /* ---------- render ---------- */
-function render(){rOverview();rBoard();rClients();rProducts()}
+function render(){rMgrFilter();rOverview();rBoard();rClients();rProducts();rManagers()}
+let mgrKey='';
+function rMgrFilter(){
+  const el=$('#f-mgr'),k=sorted('managers').map(m=>m.id+m.name).join('|');
+  if(k===mgrKey)return;mgrKey=k;const v=el.value;
+  el.innerHTML='<option value="">Все менеджеры</option><option value="-">Не назначен</option>'+mgrOpts(v);
+  el.value=[...el.options].some(o=>o.value===v)?v:'';
+}
+function rManagers(){
+  const deals=sorted('deals'),list=sorted('managers').sort((a,b)=>a.name.localeCompare(b.name,'ru'));
+  if(!list.length){$('#managers').innerHTML='<div class="empty">Менеджеров пока нет — нажмите «Новый менеджер»</div>';return}
+  $('#managers').innerHTML=`<table class="stack"><thead><tr><th>Менеджер</th><th>Контакт</th><th class="n">Клиентов</th><th class="n">В работе</th><th class="n">Выручка</th><th class="n">Конверсия</th></tr></thead><tbody>${list.map(m=>{
+    const ds=deals.filter(d=>d.managerId===m.id),open=ds.filter(d=>OPEN.includes(d.stage)),won=ds.filter(d=>WON.includes(d.stage)),closed=won.length+ds.filter(d=>d.stage==='lost').length;
+    return `<tr class="click" data-m="${esc(m.id)}"><td><b>${esc(m.name)}</b>${m.role?`<br><span class="muted">${esc(m.role)}</span>`:''}</td><td>${esc(m.phone)}${m.email?`<br><span class="muted">${esc(m.email)}</span>`:''}</td><td class="n">${sorted('clients').filter(c=>c.managerId===m.id).length}</td><td class="n">${open.length} · ${money(open.reduce((a,d)=>a+dealSum(d),0))}</td><td class="n">${money(won.reduce((a,d)=>a+dealSum(d),0))}</td><td class="n">${closed?Math.round(won.length/closed*100)+'%':'—'}</td></tr>`}).join('')}</tbody></table>`;
+}
+function editManager(id){
+  const m=S.managers.get(id)||{};
+  open(`<h2>${id?'Менеджер':'Новый менеджер'}</h2><div class="f2">${field('m-name','Имя и фамилия',m.name,'text','required')}${field('m-role','Должность',m.role)}${field('m-phone','Телефон',m.phone,'tel')}${field('m-email','Эл. почта',m.email,'email')}</div>${foot(!!id)}`,
+  ()=>{save('managers',{...m,id:m.id||uid(),name:val('m-name'),role:val('m-role'),phone:val('m-phone'),email:val('m-email')})},
+  ()=>delWithUndo('managers',m,'Менеджер'));
+}
 
 function bars(el,rows,max,cls){
   el.innerHTML=rows.length?rows.map(r=>`<div class="row ${r.cls||cls||''}"><span>${esc(r.l)}</span><div class="track"><i style="width:${max?Math.max(r.v/max*100,r.v?2:0):0}%"></i></div><span class="n">${esc(r.t)}</span></div>`).join(''):'<div class="muted">Пока нет данных</div>';
@@ -294,16 +324,20 @@ function rOverview(){
   const by={};for(const d of won)by[d.clientId]=(by[d.clientId]||0)+dealSum(d);
   const top=Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([id,v])=>({l:cname(id),v,t:money(v)}));
   bars($('#ov-top'),top,top[0]?.v||0);
+  const bm={};for(const d of won)bm[d.managerId||'']=(bm[d.managerId||'']||0)+dealSum(d);
+  const mr=Object.entries(bm).sort((a,b)=>b[1]-a[1]).map(([id,v])=>({l:mname(id),v,t:money(v)}));
+  bars($('#ov-mgr'),mr,mr[0]?.v||0);
   $('#ov-low').innerHTML=low.length?`<table><tbody>${low.map(p=>`<tr class="click" data-p="${esc(p.id)}"><td>${esc(p.name)}</td><td class="n low">${num(p.stock)} ${esc(p.unit||'шт')}</td><td class="n muted">мин. ${num(p.min)}</td></tr>`).join('')}</tbody></table>`:'<div class="muted">Все остатки в норме</div>';
 }
 
 function rBoard(){
   const q=$('#q-deals').value.trim().toLowerCase();
-  const deals=sorted('deals').filter(d=>!q||(d.title+' '+cname(d.clientId)).toLowerCase().includes(q)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  const fm=$('#f-mgr').value;
+  const deals=sorted('deals').filter(d=>(!fm||(fm==='-'?!S.managers.has(d.managerId):d.managerId===fm))&&(!q||(d.title+' '+cname(d.clientId)+' '+mname(d.managerId)).toLowerCase().includes(q))).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   $('#board').innerHTML=STAGES.map(([k,n],i)=>{
     const ds=deals.filter(d=>d.stage===k);
     return `<div class="col${WON.includes(k)?' won-c':''}" data-stage="${k}"><header><b>${n}</b><span>${ds.length} · ${money(ds.reduce((a,d)=>a+dealSum(d),0))}</span></header>
-    ${ds.map(d=>`<div class="deal" draggable="true" data-d="${esc(d.id)}" tabindex="0"><span class="t">${esc(d.title||'Сделка')}</span><span class="muted">${esc(cname(d.clientId))}</span><span class="sum">${money(dealSum(d))}</span><span class="muted" style="font-size:13px">${fdate(d.date)}${(d.items||[]).length?' · '+d.items.length+' поз.':''}</span>
+    ${ds.map(d=>`<div class="deal" draggable="true" data-d="${esc(d.id)}" tabindex="0"><span class="t">${esc(d.title||'Сделка')}</span><span class="muted">${esc(cname(d.clientId))}</span><span style="font-size:14px;color:var(--slate)">${esc(mname(d.managerId))}</span><span class="sum">${money(dealSum(d))}</span><span class="muted" style="font-size:13px">${fdate(d.date)}${(d.items||[]).length?' · '+d.items.length+' поз.':''}</span>
     <div class="acts"><button class="sm ghost" data-mv="-1" ${i===0?'disabled':''} aria-label="На этап назад">←</button><button class="sm ghost" data-mv="1" ${i===STAGES.length-1?'disabled':''} aria-label="На этап вперёд">→</button></div></div>`).join('')||'<div class="muted" style="font-size:14px">Пусто</div>'}</div>`}).join('');
 }
 function moveDeal(id,stage){const d=S.deals.get(id);if(!d||d.stage===stage)return;saveDeal({...d,stage},d);toast('«'+(d.title||'Сделка')+'» → '+SN[stage],()=>{const n=S.deals.get(id);if(n)saveDeal({...n,stage:d.stage},n)})}
@@ -311,11 +345,11 @@ function moveDeal(id,stage){const d=S.deals.get(id);if(!d||d.stage===stage)retur
 function rClients(){
   const q=$('#q-clients').value.trim().toLowerCase();
   const deals=sorted('deals');
-  const list=sorted('clients').filter(c=>!q||[c.name,c.company,c.phone,c.email,c.city].join(' ').toLowerCase().includes(q)).sort((a,b)=>(a.company||a.name).localeCompare(b.company||b.name,'ru'));
+  const list=sorted('clients').filter(c=>!q||[c.name,c.company,c.phone,c.email,c.city,mname(c.managerId)].join(' ').toLowerCase().includes(q)).sort((a,b)=>(a.company||a.name).localeCompare(b.company||b.name,'ru'));
   if(!list.length){$('#clients').innerHTML=`<div class="empty">${S.clients.size?'Ничего не найдено':'Клиентов пока нет — нажмите «Новый клиент»'}</div>`;return}
-  $('#clients').innerHTML=`<table class="stack"><thead><tr><th>Клиент</th><th>Контакт</th><th>Город</th><th class="n">Сделок</th><th class="n">Куплено</th></tr></thead><tbody>${list.map(c=>{
+  $('#clients').innerHTML=`<table class="stack"><thead><tr><th>Клиент</th><th>Контакт</th><th>Город</th><th>Менеджер</th><th class="n">Сделок</th><th class="n">Куплено</th></tr></thead><tbody>${list.map(c=>{
     const ds=deals.filter(d=>d.clientId===c.id),rev=ds.filter(d=>WON.includes(d.stage)).reduce((a,d)=>a+dealSum(d),0);
-    return `<tr class="click" data-c="${esc(c.id)}"><td><b>${esc(c.company||c.name)}</b>${c.company?`<br><span class="muted">${esc(c.name)}</span>`:''}</td><td>${esc(c.phone)}${c.email?`<br><span class="muted">${esc(c.email)}</span>`:''}</td><td>${esc(c.city)}</td><td class="n">${ds.length}</td><td class="n">${money(rev)}</td></tr>`}).join('')}</tbody></table>`;
+    return `<tr class="click" data-c="${esc(c.id)}"><td><b>${esc(c.company||c.name)}</b>${c.company?`<br><span class="muted">${esc(c.name)}</span>`:''}</td><td>${esc(c.phone)}${c.email?`<br><span class="muted">${esc(c.email)}</span>`:''}</td><td>${esc(c.city)}</td><td>${esc(mname(c.managerId))}</td><td class="n">${ds.length}</td><td class="n">${money(rev)}</td></tr>`}).join('')}</tbody></table>`;
 }
 function rProducts(){
   const q=$('#q-products').value.trim().toLowerCase();
@@ -345,8 +379,8 @@ const val=id=>$('#'+id).value.trim();
 
 function editClient(id){
   const c=S.clients.get(id)||{};
-  open(`<h2>${id?'Клиент':'Новый клиент'}</h2><div class="f2">${field('c-name','Контактное лицо',c.name,'text','required')}${field('c-company','Компания',c.company)}${field('c-phone','Телефон',c.phone,'tel')}${field('c-email','Эл. почта',c.email,'email')}${field('c-city','Город',c.city)}</div><label>Заметки<textarea id="c-note">${esc(c.note)}</textarea></label>${foot(!!id)}`,
-  ()=>{save('clients',{...c,id:c.id||uid(),name:val('c-name'),company:val('c-company'),phone:val('c-phone'),email:val('c-email'),city:val('c-city'),note:val('c-note'),created:c.created||today()})},
+  open(`<h2>${id?'Клиент':'Новый клиент'}</h2><div class="f2">${field('c-name','Контактное лицо',c.name,'text','required')}${field('c-company','Компания',c.company)}${field('c-phone','Телефон',c.phone,'tel')}${field('c-email','Эл. почта',c.email,'email')}${field('c-city','Город',c.city)}<label>Ответственный менеджер<select id="c-mgr"><option value="">— не назначен —</option>${mgrOpts(c.managerId)}</select></label></div><label>Заметки<textarea id="c-note">${esc(c.note)}</textarea></label>${foot(!!id)}`,
+  ()=>{save('clients',{...c,id:c.id||uid(),name:val('c-name'),company:val('c-company'),phone:val('c-phone'),email:val('c-email'),city:val('c-city'),managerId:$('#c-mgr').value,note:val('c-note'),created:c.created||today()})},
   ()=>delWithUndo('clients',c,'Клиент'));
 }
 function editProduct(id){
@@ -356,20 +390,22 @@ function editProduct(id){
   ()=>delWithUndo('products',p,'Товар'));
 }
 function editDeal(id,stage){
-  const d=S.deals.get(id)||{stage:stage||'lead',date:today(),items:[]};
+  const fm0=$('#f-mgr').value;
+  const d=S.deals.get(id)||{stage:stage||'lead',date:today(),items:[],managerId:fm0&&fm0!=='-'?fm0:''};
   const prods=sorted('products').sort((a,b)=>a.name.localeCompare(b.name,'ru'));
   const clients=sorted('clients').sort((a,b)=>(a.company||a.name).localeCompare(b.company||b.name,'ru'));
   const itemRow=i=>`<div class="item"><select class="i-p" aria-label="Товар"><option value="">— товар —</option>${prods.map(p=>`<option value="${esc(p.id)}" ${p.id===i.pid?'selected':''}>${esc(p.name)} (${num(p.stock)})</option>`).join('')}</select><input class="i-q" type="number" min="0" step="any" value="${esc(i.qty??1)}" aria-label="Количество"><input class="i-pr" type="number" min="0" step="any" value="${esc(i.price??'')}" aria-label="Цена"><button type="button" class="ghost i-x" aria-label="Убрать позицию">✕</button></div>`;
   open(`<h2>${id?'Сделка':'Новая сделка'}</h2><div class="f2">${field('d-title','Название',d.title,'text','required placeholder="Например, поставка в магазин"')}
   <label>Клиент<select id="d-client"><option value="">— без клиента —</option>${clients.map(c=>`<option value="${esc(c.id)}" ${c.id===d.clientId?'selected':''}>${esc(c.company||c.name)}</option>`).join('')}</select></label>
-  <label>Этап<select id="d-stage">${STAGES.map(([k,n])=>`<option value="${k}" ${k===d.stage?'selected':''}>${n}</option>`).join('')}</select></label>${field('d-date','Дата',d.date,'date')}</div>
+  <label>Этап<select id="d-stage">${STAGES.map(([k,n])=>`<option value="${k}" ${k===d.stage?'selected':''}>${n}</option>`).join('')}</select></label>${field('d-date','Дата',d.date,'date')}<label>Ответственный менеджер<select id="d-mgr"><option value="">— не назначен —</option>${mgrOpts(d.managerId)}</select></label></div>
   <div><div class="bar" style="margin:0 0 8px"><h3 style="flex:1">Позиции</h3><button type="button" class="sm" id="d-add">+ Позиция</button></div><div class="items" id="d-items">${(d.items.length?d.items:[{}]).map(itemRow).join('')}</div>${prods.length?'':'<p class="note">Сначала добавьте товары в разделе «Товары и склад».</p>'}</div>
   <div class="tot" id="d-tot"></div><label>Заметки<textarea id="d-note">${esc(d.note)}</textarea></label>${foot(!!id)}`,
   ()=>{
     const items=[...frm.querySelectorAll('.item')].map(r=>({pid:r.querySelector('.i-p').value,qty:+r.querySelector('.i-q').value||0,price:+r.querySelector('.i-pr').value||0})).filter(i=>i.pid&&i.qty);
-    saveDeal({...d,id:d.id||uid(),title:val('d-title'),clientId:$('#d-client').value,stage:$('#d-stage').value,date:val('d-date')||today(),note:val('d-note'),items},id?d:null);
+    saveDeal({...d,id:d.id||uid(),title:val('d-title'),clientId:$('#d-client').value,managerId:$('#d-mgr').value,stage:$('#d-stage').value,date:val('d-date')||today(),note:val('d-note'),items},id?d:null);
   },()=>delWithUndo('deals',d,'Сделка'));
   const recalc=()=>{let s=0;frm.querySelectorAll('.item').forEach(r=>s+=(+r.querySelector('.i-q').value||0)*(+r.querySelector('.i-pr').value||0));$('#d-tot').textContent='Итого: '+money(s)};
+  $('#d-client').addEventListener('change',e=>{const c=S.clients.get(e.target.value);if(c?.managerId&&!$('#d-mgr').value)$('#d-mgr').value=c.managerId});
   const box=$('#d-items');
   box.addEventListener('input',recalc);
   box.addEventListener('change',e=>{if(e.target.classList.contains('i-p')){const p=S.products.get(e.target.value);const pr=e.target.closest('.item').querySelector('.i-pr');if(p)pr.value=p.price;recalc()}});
@@ -382,12 +418,15 @@ function editDeal(id,stage){
 $('#add-client').onclick=$('#ov-add-c').onclick=()=>editClient();
 $('#add-product').onclick=$('#ov-add-p').onclick=()=>editProduct();
 $('#add-deal').onclick=()=>editDeal();
+$('#add-manager').onclick=()=>editManager();
+$('#f-mgr').addEventListener('change',render);
 for(const id of['q-deals','q-clients','q-products'])$('#'+id).addEventListener('input',render);
 document.addEventListener('click',e=>{
   const mv=e.target.closest('[data-mv]');
   if(mv){const id=mv.closest('.deal').dataset.d,d=S.deals.get(id),i=STAGES.findIndex(s=>s[0]===d.stage)+(+mv.dataset.mv);if(STAGES[i])moveDeal(id,STAGES[i][0]);return}
   const dl=e.target.closest('.deal');if(dl){editDeal(dl.dataset.d);return}
   const c=e.target.closest('[data-c]');if(c){editClient(c.dataset.c);return}
+  const m=e.target.closest('[data-m]');if(m){editManager(m.dataset.m);return}
   const p=e.target.closest('[data-p]');if(p){editProduct(p.dataset.p)}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList?.contains('deal'))editDeal(e.target.dataset.d)});
@@ -405,18 +444,21 @@ $('#csv-p').onclick=()=>copy(csv([['Товар','Артикул','Ед.','Зак
 addEventListener('claude:export',e=>{
   e.detail.setRows('#clients',sorted('clients').map(c=>({'Контакт':c.name,'Компания':c.company||'','Телефон':c.phone||'','Email':c.email||'','Город':c.city||'','Заметки':c.note||''})));
   e.detail.setRows('#products',sorted('products').map(p=>({'Товар':p.name,'Артикул':p.sku||'','Закупка':String(p.cost),'Цена':String(p.price),'Остаток':String(p.stock)})));
-  e.detail.setRows('#board',sorted('deals').map(d=>({'Сделка':d.title,'Клиент':cname(d.clientId),'Этап':SN[d.stage],'Сумма':String(dealSum(d)),'Дата':d.date})));
+  e.detail.setRows('#managers',sorted('managers').map(m=>({'Менеджер':m.name,'Должность':m.role||'','Телефон':m.phone||'','Email':m.email||''})));
+  e.detail.setRows('#board',sorted('deals').map(d=>({'Сделка':d.title,'Клиент':cname(d.clientId),'Менеджер':mname(d.managerId),'Этап':SN[d.stage],'Сумма':String(dealSum(d)),'Дата':d.date})));
 });
 
 /* ---------- sample ---------- */
 $('#seed').onclick=()=>{
   const P=[['Кофе в зёрнах 1 кг','KF-100','шт',5200,7400,40,10],['Чай чёрный листовой 250 г','CH-250','шт',640,990,8,15],['Сахар-песок 1 кг','SG-001','кг',72,98,600,100],['Мука пшеничная 2 кг','MK-002','шт',118,165,220,50],['Масло подсолнечное 1 л','MS-001','шт',105,149,30,40],['Рис длиннозёрный 900 г','RS-900','шт',96,139,180,40]].map(([name,sku,unit,cost,price,stock,min])=>({id:uid(),name,sku,unit,cost,price,stock,min}));
   const C=[['Ирина Ковалёва','Магазин «У дома»','+7 555 010-21-33','Самара'],['Артём Белов','Кафе «Зерно»','+7 555 020-44-10','Казань'],['Наталья Ли','ООО «Восток-Опт»','+7 555 030-12-90','Новосибирск'],['Дмитрий Орлов','Сеть «Колос»','+7 555 040-77-01','Самара'],['Алия Сапарова','Пекарня «Хлебный двор»','+7 555 050-63-28','Уфа']].map(([name,company,phone,city])=>({id:uid(),name,company,phone,city,email:'',note:'',created:today()}));
-  for(const p of P)save('products',p);for(const c of C)save('clients',c);
+  const M=[['Марина Соколова','Старший менеджер','+7 555 100-10-01'],['Тимур Ахметов','Менеджер по продажам','+7 555 100-10-02'],['Олег Власов','Менеджер по продажам','+7 555 100-10-03']].map(([name,role,phone])=>({id:uid(),name,role,phone,email:''}));
+  C.forEach((c,i)=>c.managerId=M[[0,1,2,0,1][i]].id);
+  for(const m of M)save('managers',m);for(const p of P)save('products',p);for(const c of C)save('clients',c);
   const n=new Date(),dd=(m,day)=>ymd(new Date(n.getFullYear(),n.getMonth()-m,Math.min(day,28)));
   const it=(pi,q)=>({pid:P[pi].id,qty:q,price:P[pi].price});
   const D=[['Еженедельная поставка',3,'shipped',dd(0,3),[it(2,120),it(3,60)]],['Кофе на месяц',1,'paid',dd(0,8),[it(0,6)]],['Пробная партия',0,'invoice',dd(0,10),[it(1,20),it(4,30)]],['Расширение ассортимента',2,'talk',dd(0,12),[it(0,10),it(1,30),it(5,80)]],['Мука для пекарни',4,'lead',dd(0,14),[it(3,150)]],['Поставка к сезону',3,'shipped',dd(1,15),[it(2,200),it(5,100)]],['Кофе и чай',1,'shipped',dd(2,9),[it(0,5),it(1,12)]],['Крупный опт',2,'lost',dd(1,20),[it(2,500)]],['Оптовый заказ',2,'paid',dd(3,11),[it(4,120),it(3,90)]]];
-  for(const[title,ci,stage,date,items]of D)save('deals',{id:uid(),title,clientId:C[ci].id,stage,date,items,note:'',stockOut:false});
+  for(const[title,ci,stage,date,items]of D)save('deals',{id:uid(),title,clientId:C[ci].id,managerId:C[ci].managerId,stage,date,items,note:'',stockOut:false});
   toast('Добавлен пример — его можно править или удалять');
 };
 
