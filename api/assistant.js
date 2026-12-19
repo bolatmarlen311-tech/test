@@ -1,0 +1,104 @@
+// AI assistant for CRM managers.
+// The browser sends the signed-in user's Supabase access token; this function
+// checks that the user is a CRM member, reads the CRM data with that user's
+// own token (so row-level security still applies), and asks OpenRouter.
+// The OpenRouter key lives only in the Vercel environment (OPENROUTER_API_KEY).
+
+const SB_URL = 'https://kyyknmegwrnixvrabrvd.supabase.co';
+const SB_KEY = 'sb_publishable__MItlRp4TtaqFOtSnxuP-Q_WKEt4RxF';
+const MODEL = process.env.OPENROUTER_MODEL || 'anthropic/claude-sonnet-4.5';
+
+const STAGES = { lead: 'Новый лид', talk: 'Переговоры', invoice: 'Счёт выставлен', paid: 'Оплачено', shipped: 'Отгружено', lost: 'Отказ' };
+
+async function sb(path, token, init = {}) {
+  const r = await fetch(SB_URL + path, {
+    ...init,
+    headers: { apikey: SB_KEY, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', ...(init.headers || {}) },
+  });
+  if (!r.ok) throw Object.assign(new Error('supabase ' + r.status), { status: r.status });
+  return r.json();
+}
+
+function context(d, currency) {
+  const mgr = Object.fromEntries(d.managers.map(m => [m.id, m.name]));
+  const prod = Object.fromEntries(d.products.map(p => [p.id, p.name]));
+  const cli = Object.fromEntries(d.clients.map(c => [c.id, c.company || c.name]));
+  const sum = deal => (deal.items || []).reduce((a, i) => a + (+i.qty || 0) * (+i.price || 0), 0);
+  const lines = [];
+  lines.push(`Валюта: ${currency}. Сегодня: ${new Date().toISOString().slice(0, 10)}.`);
+  lines.push('\n# Менеджеры');
+  for (const m of d.managers) lines.push(`- ${m.name}${m.role ? ' (' + m.role + ')' : ''}${m.phone ? ', ' + m.phone : ''}`);
+  lines.push('\n# Товары (название | артикул | ед. | закупка | цена | остаток | минимум)');
+  for (const p of d.products) lines.push(`- ${p.name} | ${p.sku || ''} | ${p.unit} | ${+p.cost} | ${+p.price} | ${+p.stock} | ${+p.min}`);
+  lines.push('\n# Клиенты (клиент | контакт | телефон | город | менеджер | заметки)');
+  for (const c of d.clients) lines.push(`- ${c.company || c.name} | ${c.name} | ${c.phone || ''} | ${c.city || ''} | ${mgr[c.manager_id] || 'не назначен'} | ${(c.note || '').slice(0, 200)}`);
+  lines.push('\n# Сделки (дата | название | клиент | менеджер | этап | сумма | позиции)');
+  for (const x of d.deals) {
+    const items = (x.items || []).map(i => `${prod[i.pid] || 'товар'} ×${i.qty} по ${i.price}`).join('; ');
+    lines.push(`- ${x.date} | ${x.title} | ${cli[x.client_id] || 'без клиента'} | ${mgr[x.manager_id] || 'не назначен'} | ${STAGES[x.stage] || x.stage} | ${sum(x)} | ${items}${x.note ? ' | заметка: ' + x.note.slice(0, 200) : ''}`);
+  }
+  return lines.join('\n');
+}
+
+export default async function handler(req, res) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Только POST' });
+  if (!process.env.OPENROUTER_API_KEY) return res.status(500).json({ error: 'Ключ OpenRouter не настроен в Vercel (OPENROUTER_API_KEY).' });
+
+  const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  if (!token) return res.status(401).json({ error: 'Войдите в CRM.' });
+
+  let body = req.body;
+  if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = {}; } }
+  const history = Array.isArray(body?.messages) ? body.messages : [];
+  const messages = history
+    .filter(m => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+    .slice(-12)
+    .map(m => ({ role: m.role, content: m.content.slice(0, 4000) }));
+  if (!messages.length || messages[messages.length - 1].role !== 'user') return res.status(400).json({ error: 'Пустой вопрос.' });
+  const currency = String(body?.currency || '₽').slice(0, 8);
+
+  let data;
+  try {
+    const member = await sb('/rest/v1/rpc/is_crm_member', token, { method: 'POST', body: '{}' });
+    if (member !== true) return res.status(403).json({ error: 'У вас нет доступа к CRM.' });
+    const [managers, products, clients, deals] = await Promise.all([
+      sb('/rest/v1/managers?select=id,name,role,phone&limit=200', token),
+      sb('/rest/v1/products?select=id,name,sku,unit,cost,price,stock,min&limit=1000', token),
+      sb('/rest/v1/clients?select=id,name,company,phone,city,note,manager_id&limit=1000', token),
+      sb('/rest/v1/deals?select=title,client_id,manager_id,stage,date,note,items&order=date.desc&limit=400', token),
+    ]);
+    data = { managers, products, clients, deals };
+  } catch (e) {
+    return res.status(e.status === 401 ? 401 : 502).json({ error: e.status === 401 ? 'Сессия истекла, войдите снова.' : 'Не удалось прочитать данные CRM.' });
+  }
+
+  const system = `Ты помощник менеджеров по продажам в CRM оптовой торговли. Отвечай по-русски, коротко и по делу.
+Опирайся только на данные CRM ниже; если данных не хватает, так и скажи и не выдумывай цифры, имена и цены.
+Суммы считай аккуратно и указывай валюту. Можешь писать письма, коммерческие предложения, планы звонков и закупок.
+Ты не можешь сам менять данные в CRM — подскажи менеджеру, что сделать.
+
+=== ДАННЫЕ CRM ===
+${context(data, currency)}`;
+
+  try {
+    const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        Authorization: 'Bearer ' + process.env.OPENROUTER_API_KEY,
+        'Content-Type': 'application/json',
+        'HTTP-Referer': 'https://crm-torgovlya.vercel.app',
+        'X-Title': 'CRM Torgovlya',
+      },
+      body: JSON.stringify({ model: MODEL, max_tokens: 1500, messages: [{ role: 'system', content: system }, ...messages] }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      const msg = j?.error?.message || ('OpenRouter ' + r.status);
+      return res.status(502).json({ error: r.status === 402 ? 'На счёте OpenRouter закончились деньги.' : r.status === 401 ? 'Ключ OpenRouter недействителен.' : msg });
+    }
+    const reply = j?.choices?.[0]?.message?.content || '';
+    return res.status(200).json({ reply, model: j?.model || MODEL });
+  } catch {
+    return res.status(502).json({ error: 'OpenRouter не ответил, попробуйте ещё раз.' });
+  }
+}

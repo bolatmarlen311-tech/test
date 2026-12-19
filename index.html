@@ -89,6 +89,16 @@ dialog::backdrop{background:rgba(10,20,25,.5)}
 .dfoot .del{margin-right:auto;color:var(--red)}
 body:not(.authed) main,body:not(.authed) nav,body:not(.authed) .meta{display:none}body.authed #auth{display:none}
 .authbox{max-width:440px;margin:0;padding-block:40px;display:grid;gap:14px}
+.chat{display:grid;gap:12px;max-width:900px}
+.ailog{display:grid;gap:12px}
+.msg{padding:12px 16px;border-radius:6px;white-space:pre-wrap;line-height:1.5;max-width:85%}
+.msg.u{background:var(--slate);color:#fff;justify-self:end}
+.msg.a{background:var(--panel);justify-self:start}
+.msg.e{background:transparent;border:1px solid var(--red);color:var(--red)}
+.presets{display:flex;gap:8px;flex-wrap:wrap}
+.presets button{font-size:14px;min-height:40px}
+.aiin{display:flex;gap:10px;align-items:flex-end}
+.aiin textarea{min-height:56px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 8px 8px 16px;border-radius:6px;display:flex;gap:10px;align-items:center;z-index:9}
 #toast button{background:transparent;color:inherit;border-color:currentColor}
 #toast[hidden]{display:none}
@@ -117,6 +127,7 @@ body:not(.authed) main,body:not(.authed) nav,body:not(.authed) .meta{display:non
       <a href="#clients">Клиенты</a>
       <a href="#products">Товары и склад</a>
       <a href="#managers">Менеджеры</a>
+      <a href="#assistant">Помощник</a>
     </nav>
   </div>
 </header>
@@ -181,6 +192,16 @@ body:not(.authed) main,body:not(.authed) nav,body:not(.authed) .meta{display:non
     <div id="acc-list"></div>
   </div>
   <p class="note">Выручка — по сделкам на этапах «Оплачено» и «Отгружено». Конверсия — доля выигранных среди закрытых сделок менеджера.</p>
+</section>
+
+<section id="v-assistant" hidden>
+  <div class="bar"><h2>Помощник</h2><button id="ai-clear">Новый разговор</button></div>
+  <div class="chat">
+    <div id="ai-log" class="ailog" aria-live="polite"></div>
+    <div class="presets" id="ai-presets"></div>
+    <div class="aiin"><textarea id="ai-q" rows="2" placeholder="Спросите о клиентах, сделках, складе или попросите написать письмо" aria-label="Вопрос помощнику"></textarea><button class="pri" id="ai-send">Спросить</button></div>
+    <p class="note">Помощник видит клиентов, товары, сделки и менеджеров из CRM, но ничего в ней не меняет. Проверяйте цифры перед отправкой клиенту.</p>
+  </div>
 </section>
 
 </div>
@@ -315,7 +336,7 @@ function saveDeal(nd,old){
 }
 
 /* ---------- routing ---------- */
-const VIEWS=['overview','pipeline','clients','products','managers'];
+const VIEWS=['overview','pipeline','clients','products','managers','assistant'];
 function route(){
   const h=location.hash.slice(1);const v=VIEWS.includes(h)?h:'overview';
   for(const x of VIEWS)$('#v-'+x).hidden=x!==v;
@@ -511,6 +532,37 @@ addEventListener('claude:export',e=>{
   e.detail.setRows('#managers',sorted('managers').map(m=>({'Менеджер':m.name,'Должность':m.role||'','Телефон':m.phone||'','Email':m.email||''})));
   e.detail.setRows('#board',sorted('deals').map(d=>({'Сделка':d.title,'Клиент':cname(d.clientId),'Менеджер':mname(d.managerId),'Этап':SN[d.stage],'Сумма':String(dealSum(d)),'Дата':d.date})));
 });
+
+/* ---------- assistant ---------- */
+const PRESETS=['Какие сделки зависли и что с ними сделать?','Что заканчивается на складе и сколько докупить?','Сравни менеджеров по выручке за последние 3 месяца','Напиши коммерческое предложение клиенту по последней открытой сделке'];
+let chat=[],busy=false;
+$('#ai-presets').innerHTML=PRESETS.map((t,i)=>`<button class="sm" data-pre="${i}">${esc(t)}</button>`).join('');
+function rChat(pending){
+  const log=$('#ai-log');log.textContent='';
+  if(!chat.length&&!pending){const d=document.createElement('div');d.className='muted';d.textContent='Задайте вопрос или выберите подсказку ниже.';log.append(d)}
+  for(const m of chat){const d=document.createElement('div');d.className='msg '+(m.err?'e':m.role==='user'?'u':'a');d.textContent=m.content;log.append(d)}
+  if(pending){const d=document.createElement('div');d.className='msg a muted';d.textContent='Думаю…';log.append(d)}
+  $('#ai-presets').hidden=chat.length>0;
+  log.lastElementChild?.scrollIntoView({block:'nearest'});
+}
+async function ask(text){
+  text=text.trim();if(!text||busy)return;
+  busy=true;$('#ai-send').disabled=true;chat.push({role:'user',content:text});$('#ai-q').value='';rChat(true);
+  try{
+    const {data:{session}}=await sb.auth.getSession();
+    const r=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(session?.access_token||'')},
+      body:JSON.stringify({currency:cur,messages:chat.filter(m=>!m.err).map(({role,content})=>({role,content}))})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok||!j.reply)chat.push({role:'assistant',content:j.error||'Помощник не ответил ('+r.status+').',err:true});
+    else chat.push({role:'assistant',content:j.reply});
+  }catch(e){chat.push({role:'assistant',content:'Нет связи с сервером. Попробуйте ещё раз.',err:true})}
+  busy=false;$('#ai-send').disabled=false;rChat();
+}
+$('#ai-send').onclick=()=>ask($('#ai-q').value);
+$('#ai-q').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();ask(e.target.value)}});
+$('#ai-presets').addEventListener('click',e=>{const b=e.target.closest('[data-pre]');if(b)ask(PRESETS[+b.dataset.pre])});
+$('#ai-clear').onclick=()=>{chat=[];rChat()};
+rChat();
 
 /* ---------- sample ---------- */
 $('#seed').onclick=()=>{

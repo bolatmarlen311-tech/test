@@ -11,7 +11,8 @@
 - `index.html` — вся CRM, без сборки.
 - `vendor/supabase.js` — клиент Supabase (supabase-js 2.49.4, лицензия MIT в `vendor/supabase-LICENSE`), отдаётся с того же сайта.
 - Данные и вход — Supabase: таблицы `managers`, `clients`, `products`, `deals`, `crm_users`, защищённые RLS.
-- Хостинг — Vercel (статический сайт, настройки в `vercel.json`).
+- Хостинг — Vercel (настройки в `vercel.json`).
+- `api/assistant.js` — ИИ-помощник для менеджеров: серверная функция Vercel, проверяет вход в CRM и спрашивает модель через OpenRouter. Ключ задаётся в Vercel переменной `OPENROUTER_API_KEY`, модель — `OPENROUTER_MODEL` (по умолчанию `anthropic/claude-sonnet-4.5`).
 
 ## Доступ
 
