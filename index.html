@@ -338,7 +338,7 @@ const FIELDS={categories:['id','name','parentId','sort','docs'],managers:['id','
   activities:['id','clientId','dealId','kind','text','at','by']};
 const COSTS=new Map();
 const snake=f=>f.replace(/[A-Z]/g,c=>'_'+c.toLowerCase());
-function toRow(col,o){const r={};for(const f of FIELDS[col]){let v=o[f];if(v===undefined)continue;if(v===''&&(/Id$/.test(f)||/date$/i.test(f)||f==='created'))v=null;r[snake(f)]=v}return r}
+function toRow(col,o){const r={};for(const f of FIELDS[col]){let v=o[f];if(v===undefined){if(col!=='products')continue;v=PNUM.includes(f)?0:f==='related'||f==='docs'?[]:null}if(col==='products'&&PNUM.includes(f))v=+v||0;if(v===''&&(/Id$/.test(f)||/date$/i.test(f)||f==='created'))v=null;r[snake(f)]=v}return r}
 function fromRow(col,r){const o={};for(const f of FIELDS[col]){const v=r[snake(f)];o[f]=v===null?(/Id$/.test(f)?'':v):v}if(col==='products'){for(const k of PNUM)o[k]=+o[k]||0;o.related=o.related||[];o.docs=o.docs||[];o.cost=COSTS.get(o.id)||0}if(col==='clients'){o.priceType=o.priceType||'retail';o.lastContact=r.last_contact||''}if(col==='categories'){o.sort=+o.sort||0;o.docs=o.docs||[]}if(col==='deals'){o.opsStatus=o.opsStatus||'';o.delivery=o.delivery||'delivery';o.picked=o.picked||{};o.history=r.history||[];o.nextStep=o.nextStep||'';o.nextDate=o.nextDate||'';o.places=+o.places||0;o.pallets=+o.pallets||0}if(col==='managers')o.dept=o.dept||'sales';return o}
 const fail=(what,e)=>{if(e)toast(what+': '+(e.message||e))};
 // a refused write (role rules in the database) must not leave the screen showing a change that did not happen
@@ -1163,7 +1163,7 @@ function parseTable(text){
     map.name=rows[0].findIndex((x,j)=>num[j]<rows.length/2&&x.trim().length>3);const pi=num.lastIndexOf(Math.max(...num));if(pi>=0&&pi!==map.name)map.price=pi}
   const hdr=best>=2?rows[hi]:[];
   const g=(r,k)=>String(r[map[k]]??'').trim(),same=(a,b)=>a.toLowerCase().replace(/[\s×x*]/g,'')===b.toLowerCase().replace(/[\s×x*]/g,'');
-  return body.map(r=>({group:g(r,'group'),sub:g(r,'sub'),name:g(r,'name'),sku:same(g(r,'sku'),g(r,'size'))?'':g(r,'sku'),pack:g(r,'pack'),unit:g(r,'unit').replace(/\.$/,''),size:g(r,'size'),dealer:toNum(r[map.dealer]),opt:toNum(r[map.opt]),price:toNum(r[map.price]),cost:toNum(r[map.cost]),stock:toNum(r[map.stock]),min:toNum(r[map.min]),
+  return body.map(r=>({group:g(r,'group'),sub:g(r,'sub'),name:g(r,'name'),sku:same(g(r,'sku'),g(r,'size'))?'':g(r,'sku'),pack:g(r,'pack'),unit:g(r,'unit').replace(/\s*\.$/,'').trim(),size:g(r,'size'),dealer:toNum(r[map.dealer]),opt:toNum(r[map.opt]),price:toNum(r[map.price]),cost:toNum(r[map.cost]),stock:toNum(r[map.stock]),min:toNum(r[map.min]),
     ...Object.fromEntries(XNUM.filter(k=>map[k]!==undefined).map(k=>[k,toNum(r[map[k]])*(k==='weight'&&/грам|\(г\)|,\s*г\b/i.test(hdr[map[k]]||'')?0.001:1)])),
     ...Object.fromEntries(XTXT.filter(k=>map[k]!==undefined).map(k=>[k,g(r,k)]))})).map(packRule).filter(x=>x.name||x.group);
 }
