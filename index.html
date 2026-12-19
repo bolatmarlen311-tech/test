@@ -99,6 +99,9 @@ body:not(.authed) main,body:not(.authed) nav,body:not(.authed) .meta{display:non
 .presets button{font-size:14px;min-height:40px}
 .aiin{display:flex;gap:10px;align-items:flex-end}
 .aiin textarea{min-height:56px}
+.imp textarea{min-height:160px;font-size:14px}
+.imp .prev{max-height:320px;overflow:auto;border:1px solid var(--rule);border-radius:4px}
+.imp .prev td,.imp .prev th{padding:6px 8px;font-size:14px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 8px 8px 16px;border-radius:6px;display:flex;gap:10px;align-items:center;z-index:9}
 #toast button{background:transparent;color:inherit;border-color:currentColor}
 #toast[hidden]{display:none}
@@ -178,7 +181,7 @@ body:not(.authed) main,body:not(.authed) nav,body:not(.authed) .meta{display:non
 </section>
 
 <section id="v-products" hidden>
-  <div class="bar"><h2>Товары и склад</h2><input id="q-products" type="search" placeholder="Название или артикул" aria-label="Поиск товаров"><button id="csv-p">Копировать CSV</button><button class="pri" id="add-product">Новый товар</button></div>
+  <div class="bar"><h2>Товары и склад</h2><input id="q-products" type="search" placeholder="Название или артикул" aria-label="Поиск товаров"><button id="csv-p">Копировать CSV</button><button id="imp-p">Импорт</button><button class="pri" id="add-product">Новый товар</button></div>
   <div class="scroll" id="products"></div>
 </section>
 
@@ -532,6 +535,71 @@ addEventListener('claude:export',e=>{
   e.detail.setRows('#managers',sorted('managers').map(m=>({'Менеджер':m.name,'Должность':m.role||'','Телефон':m.phone||'','Email':m.email||''})));
   e.detail.setRows('#board',sorted('deals').map(d=>({'Сделка':d.title,'Клиент':cname(d.clientId),'Менеджер':mname(d.managerId),'Этап':SN[d.stage],'Сумма':String(dealSum(d)),'Дата':d.date})));
 });
+
+/* ---------- product import ---------- */
+const HDR={name:/наимен|назв|товар|product|name/i,sku:/артик|код|sku|article/i,unit:/^ед|единиц|unit/i,price:/цена|стоим|price|розн/i,cost:/закуп|cost|себест/i,stock:/остат|кол-?во|налич|stock|qty/i};
+const toNum=v=>{const t=String(v??'').replace(/[\s\u00a0]/g,'').replace(/(руб|р\.|₽|от|от:|₸|\$|€)/gi,'').replace(',','.');const n=parseFloat(t);return isFinite(n)?n:0};
+function parseTable(text){
+  const first=text.split(/\r?\n/).find(l=>l.trim())||'';
+  const d=first.includes('\t')?'\t':first.includes(';')?';':',';
+  const rows=[];let row=[],cell='',q=false;
+  for(let i=0;i<text.length;i++){const c=text[i];
+    if(q){if(c==='"'){if(text[i+1]==='"'){cell+='"';i++}else q=false}else cell+=c;continue}
+    if(c==='"'&&!cell)q=true;else if(c===d){row.push(cell);cell=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(cell);cell='';if(row.some(x=>x.trim()))rows.push(row);row=[]}else cell+=c}
+  row.push(cell);if(row.some(x=>x.trim()))rows.push(row);
+  if(!rows.length)return[];
+  const h=rows[0].map(x=>x.trim());const map={};
+  for(const[k,re]of Object.entries(HDR)){const i=h.findIndex((x,j)=>re.test(x)&&!Object.values(map).includes(j));if(i>=0)map[k]=i}
+  let body=rows;
+  if(map.name!==undefined)body=rows.slice(1);
+  else{const n=rows[0].length,num=[...Array(n)].map((_,j)=>rows.filter(r=>toNum(r[j])>0&&/\d/.test(r[j])).length);
+    map.name=rows[0].findIndex((x,j)=>num[j]<rows.length/2&&x.trim().length>3);const pi=num.lastIndexOf(Math.max(...num));if(pi>=0&&pi!==map.name)map.price=pi}
+  return body.map(r=>({name:(r[map.name]||'').trim(),sku:(r[map.sku]||'').trim(),unit:(r[map.unit]||'').trim(),price:toNum(r[map.price]),cost:toNum(r[map.cost]),stock:toNum(r[map.stock])})).filter(x=>x.name);
+}
+let impRows=[];
+function rImp(){
+  const el=$('#imp-prev');
+  if(!impRows.length){el.innerHTML='<p class="muted" style="padding:10px;margin:0">Вставьте список и нажмите «Разобрать».</p>';$('#imp-go').disabled=true;return}
+  const skus=new Map(sorted('products').filter(p=>p.sku).map(p=>[p.sku.toLowerCase(),p]));
+  const upd=impRows.filter(r=>r.sku&&skus.has(r.sku.toLowerCase())).length;
+  el.innerHTML=`<table><thead><tr><th>Название</th><th>Артикул</th><th>Ед.</th><th class="n">Цена</th></tr></thead><tbody>${impRows.slice(0,200).map(r=>`<tr><td>${esc(r.name)}</td><td class="muted">${esc(r.sku)}</td><td>${esc(r.unit)}</td><td class="n">${r.price?num(r.price):'—'}</td></tr>`).join('')}</tbody></table>${impRows.length>200?`<p class="muted" style="padding:8px">…и ещё ${impRows.length-200}</p>`:''}`;
+  $('#imp-sum').textContent=`Найдено ${impRows.length}: новых ${impRows.length-upd}, обновится по артикулу ${upd}.`;
+  $('#imp-go').disabled=false;$('#imp-go').textContent='Загрузить '+impRows.length;
+}
+function openImport(){
+  impRows=[];
+  open(`<h2>Импорт товаров</h2><div class="imp" style="display:grid;gap:12px">
+  <p class="muted" style="margin:0">Вставьте таблицу из Excel или CSV с заголовками (Наименование, Артикул, Ед., Цена). Если это просто текст, скопированный со страницы каталога, нажмите «Разобрать с ИИ».</p>
+  <textarea id="imp-text" placeholder="Наименование	Артикул	Ед.	Цена"></textarea>
+  <label>или файл CSV / TXT<input id="imp-file" type="file" accept=".csv,.txt,.tsv,text/csv,text/plain"></label>
+  <div class="bar" style="margin:0"><button type="button" id="imp-parse">Разобрать таблицу</button><button type="button" id="imp-ai">Разобрать с ИИ</button>
+  <label style="display:flex;flex-direction:row;align-items:center;gap:6px;margin-left:auto">Цена из списка —<select id="imp-as" style="width:auto"><option value="price">цена продажи</option><option value="cost">закупочная</option></select></label></div>
+  <p id="imp-sum" class="muted" style="margin:0"></p>
+  <div class="prev" id="imp-prev"></div></div>
+  <div class="dfoot"><button type="button" id="f-cancel">Отмена</button><button class="pri" type="button" id="imp-go" disabled>Загрузить</button></div>`,null,null);
+  rImp();
+  $('#imp-parse').onclick=()=>{impRows=parseTable($('#imp-text').value);$('#imp-sum').textContent=impRows.length?'':'Не удалось найти таблицу — попробуйте «Разобрать с ИИ».';rImp()};
+  $('#imp-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;const buf=await f.arrayBuffer();let t=new TextDecoder('utf-8').decode(buf);if((t.match(/\uFFFD/g)||[]).length>3)t=new TextDecoder('windows-1251').decode(buf);$('#imp-text').value=t;impRows=parseTable(t);rImp()};
+  $('#imp-ai').onclick=async()=>{const text=$('#imp-text').value.trim();if(!text){toast('Сначала вставьте текст');return}
+    const b=$('#imp-ai');b.disabled=true;b.textContent='ИИ разбирает…';
+    try{const {data:{session}}=await sb.auth.getSession();
+      const r=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(session?.access_token||'')},body:JSON.stringify({mode:'extract_products',text:text.slice(0,40000)})});
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok)toast(j.error||'ИИ не ответил');else{impRows=(j.products||[]).map(x=>({name:String(x.name||'').trim(),sku:String(x.sku||'').trim(),unit:String(x.unit||'').trim(),price:toNum(x.price),cost:0,stock:0})).filter(x=>x.name);rImp();if(!impRows.length)toast('ИИ не нашёл товаров в тексте')}
+    }catch(e){toast('Нет связи с сервером')}
+    b.disabled=false;b.textContent='Разобрать с ИИ'};
+  $('#imp-go').onclick=async()=>{
+    const as=$('#imp-as').value,skus=new Map(sorted('products').filter(p=>p.sku).map(p=>[p.sku.toLowerCase(),p]));
+    const out=impRows.map(r=>{const old=r.sku&&skus.get(r.sku.toLowerCase());const price=as==='cost'?(r.price||r.cost):r.price;
+      if(old)return{...old,name:r.name||old.name,unit:r.unit||old.unit,...(as==='cost'?{cost:price||old.cost}:{price:price||old.price,cost:r.cost||old.cost})};
+      return{id:uid(),name:r.name,sku:r.sku,unit:r.unit||'шт',price:as==='cost'?0:price,cost:as==='cost'?price:(r.cost||0),stock:r.stock||0,min:0}});
+    const b=$('#imp-go');b.disabled=true;b.textContent='Загружаю…';
+    for(let i=0;i<out.length;i+=200){const part=out.slice(i,i+200);const {error}=await sb.from('products').upsert(part.map(o=>toRow('products',o)));
+      if(error){fail('Импорт прервался',error);b.disabled=false;b.textContent='Повторить';return}
+      for(const o of part)S.products.set(o.id,o)}
+    dlg.close();render();toast('Загружено товаров: '+out.length)};
+}
+$('#imp-p').onclick=openImport;
 
 /* ---------- assistant ---------- */
 const PRESETS=['Какие сделки зависли и что с ними сделать?','Что заканчивается на складе и сколько докупить?','Сравни менеджеров по выручке за последние 3 месяца','Напиши коммерческое предложение клиенту по последней открытой сделке'];

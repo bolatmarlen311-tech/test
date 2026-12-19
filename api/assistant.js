@@ -40,6 +40,54 @@ function context(d, currency) {
   return lines.join('\n');
 }
 
+async function openrouter(messages, maxTokens) {
+  const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      Authorization: 'Bearer ' + process.env.OPENROUTER_API_KEY,
+      'Content-Type': 'application/json',
+      'HTTP-Referer': 'https://crm-torgovlya.vercel.app',
+      'X-Title': 'CRM Torgovlya',
+    },
+    body: JSON.stringify({ model: MODEL, max_tokens: maxTokens, messages }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const msg = j?.error?.message || ('OpenRouter ' + r.status);
+    throw Object.assign(new Error(r.status === 402 ? 'На счёте OpenRouter закончились деньги.' : r.status === 401 ? 'Ключ OpenRouter недействителен.' : msg), { upstream: true });
+  }
+  return { text: j?.choices?.[0]?.message?.content || '', model: j?.model || MODEL };
+}
+
+// Turns pasted catalogue text (copied from a web page or a price list) into product rows.
+async function extractProducts(req, res, token, body) {
+  const text = String(body.text || '').slice(0, 40000);
+  if (!text.trim()) return res.status(400).json({ error: 'Пустой текст.' });
+  try {
+    const member = await sb('/rest/v1/rpc/is_crm_member', token, { method: 'POST', body: '{}' });
+    if (member !== true) return res.status(403).json({ error: 'У вас нет доступа к CRM.' });
+  } catch (e) {
+    return res.status(e.status === 401 ? 401 : 502).json({ error: e.status === 401 ? 'Сессия истекла, войдите снова.' : 'Не удалось проверить доступ.' });
+  }
+  const system = `Из текста каталога или прайс-листа выпиши товары. Верни ТОЛЬКО JSON-массив без пояснений и без markdown:
+[{"name":"полное название","sku":"артикул или код, если есть, иначе пустая строка","unit":"шт|м|компл|кг|л или пустая строка","price":число или 0}]
+Цена — число без пробелов и валюты; если указано «от», бери это число. Не придумывай товары, артикулы и цены, которых нет в тексте. Пропускай рекламу, меню, отзывы и описания.`;
+  try {
+    const { text: out } = await openrouter([{ role: 'system', content: system }, { role: 'user', content: text }], 8000);
+    const m = out.match(/\[[\s\S]*\]/);
+    let products = [];
+    try { products = m ? JSON.parse(m[0]) : []; } catch { products = []; }
+    if (!Array.isArray(products)) products = [];
+    products = products.slice(0, 1000).map(p => ({
+      name: String(p?.name || '').slice(0, 300), sku: String(p?.sku || '').slice(0, 100),
+      unit: String(p?.unit || '').slice(0, 20), price: Number(p?.price) || 0,
+    })).filter(p => p.name);
+    return res.status(200).json({ products });
+  } catch (e) {
+    return res.status(502).json({ error: e.upstream ? e.message : 'OpenRouter не ответил, попробуйте ещё раз.' });
+  }
+}
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Только POST' });
   if (!process.env.OPENROUTER_API_KEY) return res.status(500).json({ error: 'Ключ OpenRouter не настроен в Vercel (OPENROUTER_API_KEY).' });
@@ -49,6 +97,7 @@ export default async function handler(req, res) {
 
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = {}; } }
+  if (body?.mode === 'extract_products') return extractProducts(req, res, token, body);
   const history = Array.isArray(body?.messages) ? body.messages : [];
   const messages = history
     .filter(m => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
@@ -81,24 +130,9 @@ export default async function handler(req, res) {
 ${context(data, currency)}`;
 
   try {
-    const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        Authorization: 'Bearer ' + process.env.OPENROUTER_API_KEY,
-        'Content-Type': 'application/json',
-        'HTTP-Referer': 'https://crm-torgovlya.vercel.app',
-        'X-Title': 'CRM Torgovlya',
-      },
-      body: JSON.stringify({ model: MODEL, max_tokens: 1500, messages: [{ role: 'system', content: system }, ...messages] }),
-    });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) {
-      const msg = j?.error?.message || ('OpenRouter ' + r.status);
-      return res.status(502).json({ error: r.status === 402 ? 'На счёте OpenRouter закончились деньги.' : r.status === 401 ? 'Ключ OpenRouter недействителен.' : msg });
-    }
-    const reply = j?.choices?.[0]?.message?.content || '';
-    return res.status(200).json({ reply, model: j?.model || MODEL });
-  } catch {
-    return res.status(502).json({ error: 'OpenRouter не ответил, попробуйте ещё раз.' });
+    const { text: reply, model } = await openrouter([{ role: 'system', content: system }, ...messages], 1500);
+    return res.status(200).json({ reply, model });
+  } catch (e) {
+    return res.status(502).json({ error: e.upstream ? e.message : 'OpenRouter не ответил, попробуйте ещё раз.' });
   }
 }
