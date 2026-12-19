@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CRM для торговли</title>
+<meta name="claude:search" content="CRM-система для торговли: клиенты, склад товаров с остатками и ценами, воронка сделок в виде канбан-доски от лида до отгрузки. Сделки собираются из позиций товаров, при отгрузке остатки списываются автоматически. На обзоре — выручка по месяцам, открытая воронка, лучшие клиенты и товары на исходе. Похоже на amoCRM или Битрикс24 в упрощённом виде.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#e8eef1);--mute:light-dark(#5a6670,#93a4ae);--red:light-dark(#e3120b,#ff5244);--slate:light-dark(#2e6f8e,#7db5d0);--panel:light-dark(#e3ecf0,#17252c);--rule:light-dark(#d3dce1,#2a3b44);--card:light-dark(#fff,#1d2c34)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Source Serif 4",Georgia,serif;font-weight:600;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,4.5vw,46px)}h2{font-size:26px}h3{font-size:19px}
+.band{padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{border-bottom:1px solid var(--rule)}
+.top{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;padding-top:0;padding-bottom:14px}
+.tab{background:var(--red);color:#fff;font-weight:600;padding:22px 12px 8px;font-size:15px;align-self:flex-start}
+.top h1{flex:1 1 260px;padding-top:18px}
+.meta{display:flex;gap:10px;align-items:center;color:var(--mute);font-size:14px;flex-wrap:wrap}
+nav{display:flex;gap:4px;overflow-x:auto;margin-top:6px}
+nav a{flex:none;padding:12px 14px;color:var(--ink);text-decoration:none;font-weight:500;border-bottom:3px solid transparent}
+nav a[aria-current]{border-color:var(--red)}
+main{padding-block:24px 64px}
+section[hidden]{display:none}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
+button{min-height:44px;padding:0 16px;border-radius:6px;border:1px solid var(--rule);background:var(--card);cursor:pointer;font-weight:500}
+button.pri{background:var(--red);border-color:var(--red);color:#fff}
+button.ghost{border-color:transparent;background:transparent}
+button.sm{min-height:36px;padding:0 10px;font-size:14px}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--slate);outline-offset:2px}
+input,select,textarea{min-height:44px;padding:8px 10px;border:1px solid var(--rule);border-radius:6px;background:var(--card);width:100%}
+textarea{min-height:80px;resize:vertical}
+label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:18px}
+.bar input{flex:1 1 220px;width:auto}
+.bar h2{flex:1 1 auto}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));border-top:2px solid var(--ink);border-bottom:1px solid var(--rule);margin-bottom:28px}
+.kpi{padding:16px 16px 18px 0}
+.kpi+.kpi{padding-left:16px;border-left:1px solid var(--rule)}
+.kpi b{display:block;font:600 clamp(26px,3vw,34px)/1.1 "Source Serif 4",Georgia,serif;margin:4px 0}
+.kpi span{color:var(--mute);font-size:14px}
+.kpi.hot b{color:var(--red)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:24px}
+.panel{background:var(--panel);padding:20px;border-radius:4px}
+.panel h3{margin-bottom:14px}
+.rows{display:grid;gap:10px}
+.row{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:15px}
+.track{height:22px;background:color-mix(in srgb,var(--slate) 14%,transparent);border-radius:2px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--slate)}
+.row.won .track i{background:var(--red)}
+.muted{color:var(--mute)}
+.empty{padding:28px;text-align:center;color:var(--mute);border:1px dashed var(--rule);border-radius:4px}
+.hero-empty{background:var(--panel);padding:clamp(24px,5vw,56px);border-radius:4px;display:grid;gap:16px;justify-items:start;margin-bottom:28px}
+.hero-empty p{max-width:60ch;margin:0}
+.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(260px,1fr);gap:12px;overflow-x:auto;padding-bottom:12px;scroll-snap-type:x proximity}
+.col{background:var(--panel);border-radius:4px;padding:12px;scroll-snap-align:start;min-height:320px;display:flex;flex-direction:column;gap:10px}
+.col.over{outline:2px dashed var(--slate)}
+.col header{border:0;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.col header b{font-weight:600}
+.col header span{font-size:14px;color:var(--mute)}
+.deal{background:var(--card);border:1px solid var(--rule);border-radius:4px;padding:12px;cursor:grab;display:grid;gap:4px}
+.deal:hover{border-color:var(--slate)}
+.deal .t{font-weight:600}
+.deal .sum{font-weight:600;font-variant-numeric:tabular-nums}
+.deal .acts{display:flex;justify-content:space-between;margin-top:4px}
+.col.won-c header b{color:var(--red)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:600;font-size:14px;color:var(--mute);border-bottom:2px solid var(--ink);padding:8px 10px}
+td{border-bottom:1px solid var(--rule);padding:10px;vertical-align:top}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--panel)}
+.low{color:var(--red);font-weight:600}
+.pill{display:inline-block;font-size:13px;padding:2px 8px;border-radius:99px;background:var(--panel)}
+dialog{border:0;border-radius:6px;padding:0;width:min(680px,calc(100vw - 24px));max-height:calc(100% - 24px);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(10,20,25,.5)}
+dialog form{padding:22px;display:grid;gap:14px}
+.f2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
+.items{display:grid;gap:8px}
+.item{display:grid;grid-template-columns:minmax(0,1fr) 80px 110px 44px;gap:6px;align-items:center}
+.item button{padding:0}
+.tot{font:600 24px "Source Serif 4",Georgia,serif;text-align:right}
+.dfoot{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.dfoot .del{margin-right:auto;color:var(--red)}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 8px 8px 16px;border-radius:6px;display:flex;gap:10px;align-items:center;z-index:9}
+#toast button{background:transparent;color:inherit;border-color:currentColor}
+#toast[hidden]{display:none}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+@media(max-width:600px){.item{grid-template-columns:minmax(0,1fr) 64px 92px 44px}.kpi+.kpi{border-left:0;padding-left:0;border-top:1px solid var(--rule)}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.track i{transition:width .3s}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <div class="top">
+      <div class="tab">CRM</div>
+      <h1>Торговля</h1>
+      <div class="meta">
+        <span id="status">Подключение…</span>
+        <label style="flex-direction:row;display:flex;align-items:center;gap:6px">Валюта
+          <select id="cur" style="width:auto"><option>₽</option><option>₸</option><option>$</option><option>€</option><option>сум</option><option>BYN</option></select>
+        </label>
+      </div>
+    </div>
+    <nav id="nav">
+      <a href="#overview">Обзор</a>
+      <a href="#pipeline">Воронка сделок</a>
+      <a href="#clients">Клиенты</a>
+      <a href="#products">Товары и склад</a>
+    </nav>
+  </div>
+</header>
+
+<main class="band">
+<div class="wrap">
+
+<section id="v-overview">
+  <div id="ov-empty" class="hero-empty" hidden>
+    <h2>Пока ни одного клиента, товара или сделки</h2>
+    <p>Добавьте товары на склад, заведите клиентов и ведите сделки по воронке. Можно сначала посмотреть, как всё работает, на примере небольшой оптовой торговли продуктами, а потом удалить его.</p>
+    <div class="bar" style="margin:0">
+      <button class="pri" id="seed">Заполнить примером</button>
+      <button id="ov-add-p">Добавить товар</button>
+      <button id="ov-add-c">Добавить клиента</button>
+    </div>
+  </div>
+  <div class="kpis" id="kpis"></div>
+  <div class="grid2">
+    <div class="panel"><h3>Выручка по месяцам</h3><div class="rows" id="ov-months"></div><p class="note">Сделки на этапах «Оплачено» и «Отгружено», по дате сделки.</p></div>
+    <div class="panel"><h3>Воронка сейчас</h3><div class="rows" id="ov-funnel"></div></div>
+    <div class="panel"><h3>Лучшие клиенты</h3><div class="rows" id="ov-top"></div></div>
+    <div class="panel"><h3>Заканчиваются на складе</h3><div id="ov-low"></div></div>
+  </div>
+</section>
+
+<section id="v-pipeline" hidden>
+  <div class="bar"><h2>Воронка сделок</h2><input id="q-deals" type="search" placeholder="Поиск по сделкам и клиентам" aria-label="Поиск по сделкам"><button class="pri" id="add-deal">Новая сделка</button></div>
+  <div class="board" id="board"></div>
+  <p class="note">Перетащите карточку в другую колонку или нажмите ← →. При переходе в «Отгружено» товары списываются со склада, при возврате — возвращаются.</p>
+</section>
+
+<section id="v-clients" hidden>
+  <div class="bar"><h2>Клиенты</h2><input id="q-clients" type="search" placeholder="Имя, компания, телефон, город" aria-label="Поиск клиентов"><button id="csv-c">Копировать CSV</button><button class="pri" id="add-client">Новый клиент</button></div>
+  <div class="scroll" id="clients"></div>
+</section>
+
+<section id="v-products" hidden>
+  <div class="bar"><h2>Товары и склад</h2><input id="q-products" type="search" placeholder="Название или артикул" aria-label="Поиск товаров"><button id="csv-p">Копировать CSV</button><button class="pri" id="add-product">Новый товар</button></div>
+  <div class="scroll" id="products"></div>
+</section>
+
+</div>
+</main>
+
+<dialog id="dlg"><form id="frm" method="dialog"></form></dialog>
+<div id="toast" hidden role="status"><span id="toast-t"></span><button class="sm" id="toast-u">Отменить</button></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const COLS=['clients','products','deals'];
+const S={clients:new Map,products:new Map,deals:new Map};
+const STAGES=[['lead','Новый лид'],['talk','Переговоры'],['invoice','Счёт выставлен'],['paid','Оплачено'],['shipped','Отгружено'],['lost','Отказ']];
+const SN=Object.fromEntries(STAGES);
+const WON=['paid','shipped'],OPEN=['lead','talk','invoice'];
+const MON=['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
+let db=null,mode='loading',undo=null,toastT=0;
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let cur=ls.get('crm_cur')||'₽';
+$('#cur').value=cur;
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const num=n=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:0}).format(Math.round(+n||0));
+const money=n=>num(n)+'\u00a0'+cur;
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=()=>ymd(new Date());
+const fdate=s=>{if(!s)return'';const[y,m,d]=s.split('-');return +d+' '+MON[m-1]+' '+y};
+const dealSum=d=>(d.items||[]).reduce((a,i)=>a+(+i.qty||0)*(+i.price||0),0);
+const cname=id=>{const c=S.clients.get(id);return c?(c.company||c.name):'Без клиента'};
+const sorted=col=>[...S[col].values()];
+
+/* ---------- storage ---------- */
+function persistLocal(){const o={};for(const c of COLS)o[c]=Object.fromEntries(S[c]);ls.set('crm_data',JSON.stringify(o))}
+function loadLocal(){try{const o=JSON.parse(ls.get('crm_data')||'{}');for(const c of COLS)for(const[k,v]of Object.entries(o[c]||{}))S[c].set(k,v)}catch(e){}}
+function save(col,obj){
+  S[col].set(obj.id,obj);
+  if(db)db.doc(col+'/'+obj.id).set(obj).catch(e=>toast('Не сохранилось: '+(e.message||e)));
+  else if(mode==='local')persistLocal();
+  render();
+}
+function remove(col,id){
+  S[col].delete(id);
+  if(db)db.doc(col+'/'+id).delete().catch(e=>toast('Не удалилось: '+(e.message||e)));
+  else if(mode==='local')persistLocal();
+  render();
+}
+function setStatus(t){$('#status').textContent=t}
+function goLocal(why){
+  if(mode!=='loading')return;
+  mode='local';loadLocal();
+  setStatus(why||'Сохраняется только в этом браузере');
+  render();
+}
+const timer=setTimeout(()=>goLocal('Облако недоступно — сохраняется в этом браузере'),12000);
+(async()=>{
+  let d=null;
+  try{d=await window.claude?.use?.('db')}catch(e){}
+  if(!d){clearTimeout(timer);goLocal();return}
+  db=d;
+  let first=0;
+  for(const col of COLS){
+    db.collection(col).onSnapshot(snap=>{
+      if(mode==='loading'){clearTimeout(timer);mode='db';setStatus('Данные в облаке')}
+      S[col].clear();
+      for(const x of snap.docs)S[col].set(x.id,{...x.data(),id:x.id});
+      if(++first>=1)render();
+    },e=>{setStatus('Ошибка доступа к данным: '+(e.message||e))});
+  }
+})();
+
+/* ---------- toast & undo ---------- */
+function toast(t,u){
+  $('#toast-t').textContent=t;$('#toast-u').hidden=!u;undo=u||null;$('#toast').hidden=false;
+  clearTimeout(toastT);toastT=setTimeout(()=>{$('#toast').hidden=true;undo=null},6500);
+}
+$('#toast-u').addEventListener('click',()=>{if(undo)undo();undo=null;$('#toast').hidden=true});
+function delWithUndo(col,obj,label){
+  const extra=[];
+  if(col==='deals'&&obj.stockOut){stockMove(obj.items,+1);}
+  remove(col,obj.id);
+  toast(label+' удалён(а)',()=>{if(col==='deals'&&obj.stockOut)stockMove(obj.items,-1);save(col,obj)});
+}
+
+/* ---------- stock ---------- */
+function stockMove(items,sign){
+  const agg={};
+  for(const i of items||[])if(i.pid)agg[i.pid]=(agg[i.pid]||0)+(+i.qty||0);
+  for(const[pid,q]of Object.entries(agg)){const p=S.products.get(pid);if(p)save('products',{...p,stock:(+p.stock||0)+sign*q})}
+}
+function saveDeal(nd,old){
+  if(old?.stockOut)stockMove(old.items,+1);
+  nd.stockOut=nd.stage==='shipped';
+  if(nd.stockOut)stockMove(nd.items,-1);
+  save('deals',nd);
+}
+
+/* ---------- routing ---------- */
+const VIEWS=['overview','pipeline','clients','products'];
+function route(){
+  const h=location.hash.slice(1);const v=VIEWS.includes(h)?h:'overview';
+  for(const x of VIEWS)$('#v-'+x).hidden=x!==v;
+  document.querySelectorAll('#nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+v));
+}
+addEventListener('hashchange',route);route();
+
+/* ---------- render ---------- */
+function render(){rOverview();rBoard();rClients();rProducts()}
+
+function bars(el,rows,max,cls){
+  el.innerHTML=rows.length?rows.map(r=>`<div class="row ${r.cls||cls||''}"><span>${esc(r.l)}</span><div class="track"><i style="width:${max?Math.max(r.v/max*100,r.v?2:0):0}%"></i></div><span class="n">${esc(r.t)}</span></div>`).join(''):'<div class="muted">Пока нет данных</div>';
+}
+function rOverview(){
+  const deals=sorted('deals'),now=new Date(),mk=ymd(now).slice(0,7);
+  const total=S.clients.size+S.products.size+deals.length;
+  $('#ov-empty').hidden=!(total===0&&mode!=='loading');
+  const won=deals.filter(d=>WON.includes(d.stage));
+  const mRev=won.filter(d=>(d.date||'').startsWith(mk)).reduce((a,d)=>a+dealSum(d),0);
+  const open=deals.filter(d=>OPEN.includes(d.stage));
+  const openSum=open.reduce((a,d)=>a+dealSum(d),0);
+  const closed=deals.filter(d=>WON.includes(d.stage)||d.stage==='lost').length;
+  const conv=closed?Math.round(won.length/closed*100):0;
+  const low=sorted('products').filter(p=>(+p.stock||0)<=(+p.min||0));
+  const avg=won.length?won.reduce((a,d)=>a+dealSum(d),0)/won.length:0;
+  const k=[
+    ['Выручка за '+MON[now.getMonth()],money(mRev),'',true],
+    ['Открытая воронка',money(openSum),open.length+' сделок в работе'],
+    ['Средний чек',money(avg),'по оплаченным'],
+    ['Конверсия',conv+'%','из закрытых сделок'],
+    ['Мало на складе',String(low.length),'товаров ниже минимума',low.length>0],
+  ];
+  $('#kpis').innerHTML=k.map(([l,v,s,hot])=>`<div class="kpi${hot?' hot':''}"><span>${l}</span><b>${esc(v)}</b><span>${esc(s)}</span></div>`).join('');
+  const ms=[];for(let i=5;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);ms.push({k:ymd(d).slice(0,7),l:MON[d.getMonth()]+' '+d.getFullYear()})}
+  for(const m of ms){m.v=won.filter(d=>(d.date||'').startsWith(m.k)).reduce((a,d)=>a+dealSum(d),0);m.t=money(m.v);m.cls=m.k===mk?'won':''}
+  bars($('#ov-months'),ms,Math.max(...ms.map(m=>m.v)));
+  const fr=STAGES.filter(s=>s[0]!=='lost').map(([k,n])=>{const ds=deals.filter(d=>d.stage===k);const v=ds.reduce((a,d)=>a+dealSum(d),0);return{l:n,v,t:ds.length+' · '+money(v),cls:WON.includes(k)?'won':''}});
+  bars($('#ov-funnel'),fr,Math.max(...fr.map(r=>r.v)));
+  const by={};for(const d of won)by[d.clientId]=(by[d.clientId]||0)+dealSum(d);
+  const top=Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([id,v])=>({l:cname(id),v,t:money(v)}));
+  bars($('#ov-top'),top,top[0]?.v||0);
+  $('#ov-low').innerHTML=low.length?`<table><tbody>${low.map(p=>`<tr class="click" data-p="${esc(p.id)}"><td>${esc(p.name)}</td><td class="n low">${num(p.stock)} ${esc(p.unit||'шт')}</td><td class="n muted">мин. ${num(p.min)}</td></tr>`).join('')}</tbody></table>`:'<div class="muted">Все остатки в норме</div>';
+}
+
+function rBoard(){
+  const q=$('#q-deals').value.trim().toLowerCase();
+  const deals=sorted('deals').filter(d=>!q||(d.title+' '+cname(d.clientId)).toLowerCase().includes(q)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  $('#board').innerHTML=STAGES.map(([k,n],i)=>{
+    const ds=deals.filter(d=>d.stage===k);
+    return `<div class="col${WON.includes(k)?' won-c':''}" data-stage="${k}"><header><b>${n}</b><span>${ds.length} · ${money(ds.reduce((a,d)=>a+dealSum(d),0))}</span></header>
+    ${ds.map(d=>`<div class="deal" draggable="true" data-d="${esc(d.id)}" tabindex="0"><span class="t">${esc(d.title||'Сделка')}</span><span class="muted">${esc(cname(d.clientId))}</span><span class="sum">${money(dealSum(d))}</span><span class="muted" style="font-size:13px">${fdate(d.date)}${(d.items||[]).length?' · '+d.items.length+' поз.':''}</span>
+    <div class="acts"><button class="sm ghost" data-mv="-1" ${i===0?'disabled':''} aria-label="На этап назад">←</button><button class="sm ghost" data-mv="1" ${i===STAGES.length-1?'disabled':''} aria-label="На этап вперёд">→</button></div></div>`).join('')||'<div class="muted" style="font-size:14px">Пусто</div>'}</div>`}).join('');
+}
+function moveDeal(id,stage){const d=S.deals.get(id);if(!d||d.stage===stage)return;saveDeal({...d,stage},d);toast('«'+(d.title||'Сделка')+'» → '+SN[stage],()=>{const n=S.deals.get(id);if(n)saveDeal({...n,stage:d.stage},n)})}
+
+function rClients(){
+  const q=$('#q-clients').value.trim().toLowerCase();
+  const deals=sorted('deals');
+  const list=sorted('clients').filter(c=>!q||[c.name,c.company,c.phone,c.email,c.city].join(' ').toLowerCase().includes(q)).sort((a,b)=>(a.company||a.name).localeCompare(b.company||b.name,'ru'));
+  if(!list.length){$('#clients').innerHTML=`<div class="empty">${S.clients.size?'Ничего не найдено':'Клиентов пока нет — нажмите «Новый клиент»'}</div>`;return}
+  $('#clients').innerHTML=`<table class="stack"><thead><tr><th>Клиент</th><th>Контакт</th><th>Город</th><th class="n">Сделок</th><th class="n">Куплено</th></tr></thead><tbody>${list.map(c=>{
+    const ds=deals.filter(d=>d.clientId===c.id),rev=ds.filter(d=>WON.includes(d.stage)).reduce((a,d)=>a+dealSum(d),0);
+    return `<tr class="click" data-c="${esc(c.id)}"><td><b>${esc(c.company||c.name)}</b>${c.company?`<br><span class="muted">${esc(c.name)}</span>`:''}</td><td>${esc(c.phone)}${c.email?`<br><span class="muted">${esc(c.email)}</span>`:''}</td><td>${esc(c.city)}</td><td class="n">${ds.length}</td><td class="n">${money(rev)}</td></tr>`}).join('')}</tbody></table>`;
+}
+function rProducts(){
+  const q=$('#q-products').value.trim().toLowerCase();
+  const list=sorted('products').filter(p=>!q||(p.name+' '+(p.sku||'')).toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name,'ru'));
+  if(!list.length){$('#products').innerHTML=`<div class="empty">${S.products.size?'Ничего не найдено':'Товаров пока нет — нажмите «Новый товар»'}</div>`;return}
+  $('#products').innerHTML=`<table class="stack"><thead><tr><th>Товар</th><th>Артикул</th><th class="n">Закупка</th><th class="n">Цена</th><th class="n">Наценка</th><th class="n">Остаток</th></tr></thead><tbody>${list.map(p=>{
+    const m=+p.cost?Math.round((p.price-p.cost)/p.cost*100):0,lo=(+p.stock||0)<=(+p.min||0);
+    return `<tr class="click" data-p="${esc(p.id)}"><td><b>${esc(p.name)}</b></td><td class="muted">${esc(p.sku)}</td><td class="n">${money(p.cost)}</td><td class="n">${money(p.price)}</td><td class="n">${m}%</td><td class="n${lo?' low':''}">${num(p.stock)} ${esc(p.unit||'шт')}</td></tr>`}).join('')}</tbody></table>`;
+}
+
+/* ---------- dialogs ---------- */
+const dlg=$('#dlg'),frm=$('#frm');
+let onSubmit=null;
+function field(id,label,val,type='text',extra=''){return `<label>${label}<input id="${id}" type="${type}" value="${esc(val)}" ${extra}></label>`}
+function foot(canDel){return `<div class="dfoot">${canDel?'<button type="button" class="del ghost" id="f-del">Удалить</button>':''}<button type="button" id="f-cancel">Отмена</button><button class="pri" type="submit">Сохранить</button></div>`}
+function open(html,submit,del){
+  frm.innerHTML=html;onSubmit=submit;
+  $('#f-cancel').onclick=()=>dlg.close();
+  if(del)$('#f-del').onclick=()=>{dlg.close();del()};
+  dlg.showModal();
+  frm.querySelector('input,select')?.focus();
+}
+frm.addEventListener('submit',e=>{e.preventDefault();if(onSubmit&&onSubmit()!==false)dlg.close()});
+const val=id=>$('#'+id).value.trim();
+
+function editClient(id){
+  const c=S.clients.get(id)||{};
+  open(`<h2>${id?'Клиент':'Новый клиент'}</h2><div class="f2">${field('c-name','Контактное лицо',c.name,'text','required')}${field('c-company','Компания',c.company)}${field('c-phone','Телефон',c.phone,'tel')}${field('c-email','Эл. почта',c.email,'email')}${field('c-city','Город',c.city)}</div><label>Заметки<textarea id="c-note">${esc(c.note)}</textarea></label>${foot(!!id)}`,
+  ()=>{save('clients',{...c,id:c.id||uid(),name:val('c-name'),company:val('c-company'),phone:val('c-phone'),email:val('c-email'),city:val('c-city'),note:val('c-note'),created:c.created||today()})},
+  ()=>delWithUndo('clients',c,'Клиент'));
+}
+function editProduct(id){
+  const p=S.products.get(id)||{unit:'шт',min:5};
+  open(`<h2>${id?'Товар':'Новый товар'}</h2><div class="f2">${field('p-name','Название',p.name,'text','required')}${field('p-sku','Артикул',p.sku)}${field('p-unit','Ед. изм.',p.unit)}${field('p-cost','Закупочная цена',p.cost,'number','min="0" step="any" inputmode="decimal"')}${field('p-price','Цена продажи',p.price,'number','min="0" step="any" inputmode="decimal" required')}${field('p-stock','Остаток',p.stock??0,'number','step="any"')}${field('p-min','Минимальный остаток',p.min,'number','min="0" step="any"')}</div>${foot(!!id)}`,
+  ()=>{save('products',{...p,id:p.id||uid(),name:val('p-name'),sku:val('p-sku'),unit:val('p-unit')||'шт',cost:+val('p-cost')||0,price:+val('p-price')||0,stock:+val('p-stock')||0,min:+val('p-min')||0})},
+  ()=>delWithUndo('products',p,'Товар'));
+}
+function editDeal(id,stage){
+  const d=S.deals.get(id)||{stage:stage||'lead',date:today(),items:[]};
+  const prods=sorted('products').sort((a,b)=>a.name.localeCompare(b.name,'ru'));
+  const clients=sorted('clients').sort((a,b)=>(a.company||a.name).localeCompare(b.company||b.name,'ru'));
+  const itemRow=i=>`<div class="item"><select class="i-p" aria-label="Товар"><option value="">— товар —</option>${prods.map(p=>`<option value="${esc(p.id)}" ${p.id===i.pid?'selected':''}>${esc(p.name)} (${num(p.stock)})</option>`).join('')}</select><input class="i-q" type="number" min="0" step="any" value="${esc(i.qty??1)}" aria-label="Количество"><input class="i-pr" type="number" min="0" step="any" value="${esc(i.price??'')}" aria-label="Цена"><button type="button" class="ghost i-x" aria-label="Убрать позицию">✕</button></div>`;
+  open(`<h2>${id?'Сделка':'Новая сделка'}</h2><div class="f2">${field('d-title','Название',d.title,'text','required placeholder="Например, поставка в магазин"')}
+  <label>Клиент<select id="d-client"><option value="">— без клиента —</option>${clients.map(c=>`<option value="${esc(c.id)}" ${c.id===d.clientId?'selected':''}>${esc(c.company||c.name)}</option>`).join('')}</select></label>
+  <label>Этап<select id="d-stage">${STAGES.map(([k,n])=>`<option value="${k}" ${k===d.stage?'selected':''}>${n}</option>`).join('')}</select></label>${field('d-date','Дата',d.date,'date')}</div>
+  <div><div class="bar" style="margin:0 0 8px"><h3 style="flex:1">Позиции</h3><button type="button" class="sm" id="d-add">+ Позиция</button></div><div class="items" id="d-items">${(d.items.length?d.items:[{}]).map(itemRow).join('')}</div>${prods.length?'':'<p class="note">Сначала добавьте товары в разделе «Товары и склад».</p>'}</div>
+  <div class="tot" id="d-tot"></div><label>Заметки<textarea id="d-note">${esc(d.note)}</textarea></label>${foot(!!id)}`,
+  ()=>{
+    const items=[...frm.querySelectorAll('.item')].map(r=>({pid:r.querySelector('.i-p').value,qty:+r.querySelector('.i-q').value||0,price:+r.querySelector('.i-pr').value||0})).filter(i=>i.pid&&i.qty);
+    saveDeal({...d,id:d.id||uid(),title:val('d-title'),clientId:$('#d-client').value,stage:$('#d-stage').value,date:val('d-date')||today(),note:val('d-note'),items},id?d:null);
+  },()=>delWithUndo('deals',d,'Сделка'));
+  const recalc=()=>{let s=0;frm.querySelectorAll('.item').forEach(r=>s+=(+r.querySelector('.i-q').value||0)*(+r.querySelector('.i-pr').value||0));$('#d-tot').textContent='Итого: '+money(s)};
+  const box=$('#d-items');
+  box.addEventListener('input',recalc);
+  box.addEventListener('change',e=>{if(e.target.classList.contains('i-p')){const p=S.products.get(e.target.value);const pr=e.target.closest('.item').querySelector('.i-pr');if(p)pr.value=p.price;recalc()}});
+  box.addEventListener('click',e=>{if(e.target.closest('.i-x')){e.target.closest('.item').remove();recalc()}});
+  $('#d-add').onclick=()=>{box.insertAdjacentHTML('beforeend',itemRow({}));recalc()};
+  recalc();
+}
+
+/* ---------- events ---------- */
+$('#add-client').onclick=$('#ov-add-c').onclick=()=>editClient();
+$('#add-product').onclick=$('#ov-add-p').onclick=()=>editProduct();
+$('#add-deal').onclick=()=>editDeal();
+for(const id of['q-deals','q-clients','q-products'])$('#'+id).addEventListener('input',render);
+document.addEventListener('click',e=>{
+  const mv=e.target.closest('[data-mv]');
+  if(mv){const id=mv.closest('.deal').dataset.d,d=S.deals.get(id),i=STAGES.findIndex(s=>s[0]===d.stage)+(+mv.dataset.mv);if(STAGES[i])moveDeal(id,STAGES[i][0]);return}
+  const dl=e.target.closest('.deal');if(dl){editDeal(dl.dataset.d);return}
+  const c=e.target.closest('[data-c]');if(c){editClient(c.dataset.c);return}
+  const p=e.target.closest('[data-p]');if(p){editProduct(p.dataset.p)}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList?.contains('deal'))editDeal(e.target.dataset.d)});
+const board=$('#board');
+board.addEventListener('dragstart',e=>{const d=e.target.closest('.deal');if(d)e.dataTransfer.setData('text/plain',d.dataset.d)});
+board.addEventListener('dragover',e=>{const c=e.target.closest('.col');if(c){e.preventDefault();board.querySelectorAll('.over').forEach(x=>x!==c&&x.classList.remove('over'));c.classList.add('over')}});
+board.addEventListener('dragleave',e=>{const c=e.target.closest('.col');if(c&&!c.contains(e.relatedTarget))c.classList.remove('over')});
+board.addEventListener('drop',e=>{const c=e.target.closest('.col');if(!c)return;e.preventDefault();c.classList.remove('over');moveDeal(e.dataTransfer.getData('text/plain'),c.dataset.stage)});
+$('#cur').addEventListener('change',e=>{cur=e.target.value;ls.set('crm_cur',cur);render()});
+
+function csv(rows){return rows.map(r=>r.map(v=>{v=String(v??'');return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(';')).join('\n')}
+async function copy(t,msg){try{await navigator.clipboard.writeText(t);toast(msg)}catch(e){toast('Буфер обмена недоступен')}}
+$('#csv-c').onclick=()=>copy(csv([['Контакт','Компания','Телефон','Email','Город','Заметки'],...sorted('clients').map(c=>[c.name,c.company,c.phone,c.email,c.city,c.note])]),'Клиенты скопированы в CSV');
+$('#csv-p').onclick=()=>copy(csv([['Товар','Артикул','Ед.','Закупка','Цена','Остаток','Минимум'],...sorted('products').map(p=>[p.name,p.sku,p.unit,p.cost,p.price,p.stock,p.min])]),'Товары скопированы в CSV');
+addEventListener('claude:export',e=>{
+  e.detail.setRows('#clients',sorted('clients').map(c=>({'Контакт':c.name,'Компания':c.company||'','Телефон':c.phone||'','Email':c.email||'','Город':c.city||'','Заметки':c.note||''})));
+  e.detail.setRows('#products',sorted('products').map(p=>({'Товар':p.name,'Артикул':p.sku||'','Закупка':String(p.cost),'Цена':String(p.price),'Остаток':String(p.stock)})));
+  e.detail.setRows('#board',sorted('deals').map(d=>({'Сделка':d.title,'Клиент':cname(d.clientId),'Этап':SN[d.stage],'Сумма':String(dealSum(d)),'Дата':d.date})));
+});
+
+/* ---------- sample ---------- */
+$('#seed').onclick=()=>{
+  const P=[['Кофе в зёрнах 1 кг','KF-100','шт',5200,7400,40,10],['Чай чёрный листовой 250 г','CH-250','шт',640,990,8,15],['Сахар-песок 1 кг','SG-001','кг',72,98,600,100],['Мука пшеничная 2 кг','MK-002','шт',118,165,220,50],['Масло подсолнечное 1 л','MS-001','шт',105,149,30,40],['Рис длиннозёрный 900 г','RS-900','шт',96,139,180,40]].map(([name,sku,unit,cost,price,stock,min])=>({id:uid(),name,sku,unit,cost,price,stock,min}));
+  const C=[['Ирина Ковалёва','Магазин «У дома»','+7 555 010-21-33','Самара'],['Артём Белов','Кафе «Зерно»','+7 555 020-44-10','Казань'],['Наталья Ли','ООО «Восток-Опт»','+7 555 030-12-90','Новосибирск'],['Дмитрий Орлов','Сеть «Колос»','+7 555 040-77-01','Самара'],['Алия Сапарова','Пекарня «Хлебный двор»','+7 555 050-63-28','Уфа']].map(([name,company,phone,city])=>({id:uid(),name,company,phone,city,email:'',note:'',created:today()}));
+  for(const p of P)save('products',p);for(const c of C)save('clients',c);
+  const n=new Date(),dd=(m,day)=>ymd(new Date(n.getFullYear(),n.getMonth()-m,Math.min(day,28)));
+  const it=(pi,q)=>({pid:P[pi].id,qty:q,price:P[pi].price});
+  const D=[['Еженедельная поставка',3,'shipped',dd(0,3),[it(2,120),it(3,60)]],['Кофе на месяц',1,'paid',dd(0,8),[it(0,6)]],['Пробная партия',0,'invoice',dd(0,10),[it(1,20),it(4,30)]],['Расширение ассортимента',2,'talk',dd(0,12),[it(0,10),it(1,30),it(5,80)]],['Мука для пекарни',4,'lead',dd(0,14),[it(3,150)]],['Поставка к сезону',3,'shipped',dd(1,15),[it(2,200),it(5,100)]],['Кофе и чай',1,'shipped',dd(2,9),[it(0,5),it(1,12)]],['Крупный опт',2,'lost',dd(1,20),[it(2,500)]],['Оптовый заказ',2,'paid',dd(3,11),[it(4,120),it(3,90)]]];
+  for(const[title,ci,stage,date,items]of D)save('deals',{id:uid(),title,clientId:C[ci].id,stage,date,items,note:'',stockOut:false});
+  toast('Добавлен пример — его можно править или удалять');
+};
+
+/* keep view across reloads */
+const hot=window.claude?.hot;
+if(hot){hot.snapshot?.(()=>({h:location.hash}));hot.ready?.(d=>{if(d?.h&&!location.hash)location.hash=d.h})}
+render();
+}
+</script>
+</body>
+</html>
