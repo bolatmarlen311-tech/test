@@ -263,7 +263,7 @@ const SB_DIRECT='https://kyyknmegwrnixvrabrvd.supabase.co';
 const SB_URL=/vercel\.app$/.test(location.hostname)?location.origin+'/sb':SB_DIRECT,SB_KEY='sb_publishable__MItlRp4TtaqFOtSnxuP-Q_WKEt4RxF';
 if(!window.supabase){document.getElementById('a-msg').textContent='Не загрузилась библиотека входа. Обновите страницу (Ctrl+F5); если не поможет — отключите блокировщик рекламы или VPN.';throw new Error('supabase-js not loaded')}
 const sb=window.supabase.createClient(SB_URL,SB_KEY);
-const FIELDS={categories:['id','name','parentId','sort'],managers:['id','name','role','phone','email'],clients:['id','name','company','phone','email','city','note','managerId','created','priceType'],products:['id','name','sku','size','unit','cost','priceDealer','priceOpt','price','stock','min','categoryId'],deals:['id','title','clientId','managerId','stage','date','note','items','stockOut']};
+const FIELDS={categories:['id','name','parentId','sort'],managers:['id','name','role','phone','email'],clients:['id','name','company','phone','email','city','note','managerId','created','priceType'],products:['id','name','sku','size','pack','unit','cost','priceDealer','priceOpt','price','stock','min','categoryId'],deals:['id','title','clientId','managerId','stage','date','note','items','stockOut']};
 const snake=f=>f.replace(/[A-Z]/g,c=>'_'+c.toLowerCase());
 function toRow(col,o){const r={};for(const f of FIELDS[col]){let v=o[f];if(v===undefined)continue;if(v===''&&(/Id$/.test(f)||f==='date'||f==='created'))v=null;r[snake(f)]=v}return r}
 function fromRow(col,r){const o={};for(const f of FIELDS[col]){const v=r[snake(f)];o[f]=v===null?(/Id$/.test(f)?'':v):v}if(col==='products')for(const k of['cost','price','priceOpt','priceDealer','stock','min'])o[k]=+o[k]||0;if(col==='clients')o.priceType=o.priceType||'retail';if(col==='categories')o.sort=+o.sort||0;return o}
@@ -494,7 +494,7 @@ function rProducts(){
   const showG=curCat===''||!!q||kids(curCat).length>0;
   $('#products').innerHTML=`<table class="stack"><thead><tr><th>Товар</th>${showG?'<th>Группа</th>':''}<th>Размер</th><th class="n">Закупка</th><th class="n">Дилер</th><th class="n">Опт</th><th class="n">Розница</th><th class="n">Остаток</th></tr></thead><tbody>${list.map(p=>{
     const lo=(+p.stock||0)<=(+p.min||0),pm=v=>+v?money(v):'<span class="muted">—</span>';
-    return `<tr class="click" data-p="${esc(p.id)}"><td><b>${esc(p.name)}</b>${p.sku?`<br><span class="muted">${esc(p.sku)}</span>`:''}</td>${showG?`<td class="muted">${esc(catPath(p.categoryId))}</td>`:''}<td>${esc(p.size)}</td><td class="n muted">${pm(p.cost)}</td><td class="n">${pm(p.priceDealer)}</td><td class="n">${pm(p.priceOpt)}</td><td class="n">${pm(p.price)}</td><td class="n${lo?' low':''}">${num(p.stock)} ${esc(p.unit||'шт')}</td></tr>`}).join('')}</tbody></table>`;
+    return `<tr class="click" data-p="${esc(p.id)}"><td><b>${esc(p.name)}</b>${p.sku?`<br><span class="muted">${esc(p.sku)}</span>`:''}</td>${showG?`<td class="muted">${esc(catPath(p.categoryId))}</td>`:''}<td>${esc(p.size)}${p.pack?`<br><span class="muted">${esc(p.pack)}</span>`:''}</td><td class="n muted">${pm(p.cost)}</td><td class="n">${pm(p.priceDealer)}</td><td class="n">${pm(p.priceOpt)}</td><td class="n">${pm(p.price)}</td><td class="n${lo?' low':''}">${num(p.stock)} ${esc(p.unit||'шт')}</td></tr>`}).join('')}</tbody></table>`;
 }
 
 /* ---------- dialogs ---------- */
@@ -522,12 +522,12 @@ function editClient(id){
 }
 function editProduct(id){
   const p=S.products.get(id)||{unit:'шт',min:5,categoryId:curCat==='-'?'':curCat};
-  open(`<h2>${id?'Товар':'Новый товар'}</h2><div class="f2">${field('p-name','Название',p.name,'text','required')}<label>Группа<select id="p-cat"><option value="">— без группы —</option>${catOpts(p.categoryId)}</select></label>${field('p-sku','Артикул',p.sku)}${field('p-size','Диаметр / размер',p.size,'text','placeholder="DN15, 1/2&quot;, 20 мм, 500/80"')}${field('p-unit','Ед. изм.',p.unit)}${field('p-cost','Закупочная цена',p.cost,'number','min="0" step="any" inputmode="decimal"')}</div>
+  open(`<h2>${id?'Товар':'Новый товар'}</h2><div class="f2">${field('p-name','Название',p.name,'text','required')}<label>Группа<select id="p-cat"><option value="">— без группы —</option>${catOpts(p.categoryId)}</select></label>${field('p-sku','Артикул',p.sku)}${field('p-size','Диаметр / размер',p.size,'text','placeholder="DN15, 1/2&quot;, 20 мм, 500/80"')}${field('p-pack','Упаковка',p.pack,'text','placeholder="200 м/бухта"')}${field('p-unit','Ед. изм.',p.unit)}${field('p-cost','Закупочная цена',p.cost,'number','min="0" step="any" inputmode="decimal"')}</div>
   <div class="bar" style="margin:4px 0 0"><h3 style="flex:1;margin:0">Цены для клиентов</h3><button type="button" class="sm" id="p-calc">Рассчитать от закупки</button></div>
   <div class="f2">${field('p-dealer','Дилерская',p.priceDealer||'','number','min="0" step="any" inputmode="decimal"')}${field('p-opt','Оптовая',p.priceOpt||'','number','min="0" step="any" inputmode="decimal"')}${field('p-price','Розничная',p.price||'','number','min="0" step="any" inputmode="decimal"')}</div>
   <p class="note" id="p-mk" style="margin:0"></p>
   <div class="f2">${field('p-stock','Остаток',p.stock??0,'number','step="any"')}${field('p-min','Минимальный остаток',p.min,'number','min="0" step="any"')}</div>${foot(!!id)}`,
-  ()=>{save('products',{...p,id:p.id||uid(),name:val('p-name'),sku:val('p-sku'),unit:val('p-unit')||'шт',size:val('p-size'),cost:+val('p-cost')||0,priceDealer:+val('p-dealer')||0,priceOpt:+val('p-opt')||0,price:+val('p-price')||0,stock:+val('p-stock')||0,min:+val('p-min')||0,categoryId:$('#p-cat').value})},
+  ()=>{save('products',{...p,id:p.id||uid(),name:val('p-name'),sku:val('p-sku'),unit:val('p-unit')||'шт',size:val('p-size'),pack:val('p-pack'),cost:+val('p-cost')||0,priceDealer:+val('p-dealer')||0,priceOpt:+val('p-opt')||0,price:+val('p-price')||0,stock:+val('p-stock')||0,min:+val('p-min')||0,categoryId:$('#p-cat').value})},
   ()=>delWithUndo('products',p,'Товар'));
   const M=markups();$('#p-mk').textContent=`Наценки от закупки: дилер +${M.dealer}%, опт +${M.opt}%, розница +${M.retail}%. Меняются в «Импорт» и «Прайс-лист».`;
   $('#p-calc').onclick=()=>{const c=+val('p-cost');if(!c){toast('Сначала укажите закупочную цену');$('#p-cost').focus();return}
@@ -601,7 +601,24 @@ addEventListener('claude:export',e=>{
 });
 
 /* ---------- product import ---------- */
-const HDR={sub:/^(подгр|подкат|подразд)/i,group:/^(групп|категор|раздел)/i,name:/наимен|назв|товар|product|name/i,sku:/артик|код|sku|article/i,unit:/^ед|единиц|unit/i,size:/^(диам|размер|ду(?![а-яё])|dn(?![a-z])|size)/i,cost:/закуп|cost|себест/i,dealer:/дилер|dealer/i,opt:/опт|wholesale/i,price:/розн|цена|стоим|price|retail/i,min:/^мин/i,stock:/остат|кол-?во|налич|stock|qty/i};
+// column keys in matching order; each key tries its patterns in priority order, so "Розничная цена" wins over a bare "Цена"
+const HDR=[['sub',[/^(подгр|подкат|подразд)/i]],['src',[/^лист|источник|^бренд|^производ/i]],['group',[/^(групп|категор|раздел)/i]],
+  ['name',[/наимен|назв/i,/товар|product|name/i]],['sku',[/артик|^код|sku|article/i]],['pack',[/^упак|^фасов|pack/i]],['unit',[/^ед|единиц|unit/i]],
+  ['size',[/^(диам|размер|ду(?![а-яё])|dn(?![a-z])|size)/i]],['cost',[/закуп|cost|себест|вход/i]],['dealer',[/дилер|dealer/i]],
+  ['opt',[/опт|100\s*%|предоплат|wholesale/i]],['price',[/розн|retail/i,/цена|стоим|price/i]],['min',[/^мин/i]],['stock',[/остат|кол-?во|налич|stock|qty/i]]];
+const NUMK=['cost','dealer','opt','price'];
+// the same price often comes twice (USD and тенге): take the column in the CRM currency
+const CURRE={'₸':/тенге|тг|₸|kzt/i,'₽':/руб|₽|rub/i,'$':/usd|\$|долл/i,'€':/eur|€|евро/i};
+const NOT_PRICE=/строк|№|фото|лист|источ/i;
+function mapHeader(h){
+  const map={},used=new Set(),cre=CURRE[cur];
+  for(const[k,res]of HDR)for(const re of res){
+    let c=h.map((x,j)=>j).filter(j=>!used.has(j)&&re.test(h[j])&&!(NUMK.includes(k)&&NOT_PRICE.test(h[j])));
+    if(!c.length)continue;
+    if(NUMK.includes(k)&&cre&&c.length>1)c=[c.find(j=>cre.test(h[j]))??c[0]];
+    map[k]=c[0];used.add(c[0]);break}
+  return map;
+}
 const toNum=v=>{let t=String(v??'').replace(/[\s\u00a0]/g,'').replace(/(руб|р\.|₽|тг\.?|тенге|от|от:|₸|\$|€)/gi,'');
   // 1,120 or 1,120.50 = thousands separator; 450,50 = decimal comma
   t=/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)?t.replace(/,/g,''):t.replace(',','.');const n=parseFloat(t);return isFinite(n)?n:0};
@@ -614,16 +631,27 @@ function parseTable(text){
     if(c==='"'&&!cell)q=true;else if(c===d){row.push(cell);cell=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&text[i+1]==='\n')i++;row.push(cell);cell='';if(row.some(x=>x.trim()))rows.push(row);row=[]}else cell+=c}
   row.push(cell);if(row.some(x=>x.trim()))rows.push(row);
   if(!rows.length)return[];
-  const h=rows[0].map(x=>x.trim());const map={};
-  for(const[k,re]of Object.entries(HDR)){const i=h.findIndex((x,j)=>re.test(x)&&!Object.values(map).includes(j));if(i>=0)map[k]=i}
+  // the header is the row (among the first ten) that names the most known columns; notes above it are skipped
+  let hi=0,map={},best=0;
+  rows.slice(0,10).forEach((r,i)=>{const m=mapHeader(r.map(x=>x.trim()));const n=Object.keys(m).length;if(n>best&&(m.name!==undefined||m.group!==undefined)){best=n;hi=i;map=m}});
+  if(map.src!==undefined){if(map.group!==undefined&&map.sub===undefined)map.sub=map.group;map.group=map.src}
   let body=rows;
-  if(map.name!==undefined||map.group!==undefined)body=rows.slice(1);
-  else{const n=rows[0].length,num=[...Array(n)].map((_,j)=>rows.filter(r=>toNum(r[j])>0&&/\d/.test(r[j])).length);
+  if(best>=2)body=rows.slice(hi+1);
+  else{map={};const n=rows[0].length,num=[...Array(n)].map((_,j)=>rows.filter(r=>toNum(r[j])>0&&/\d/.test(r[j])).length);
     map.name=rows[0].findIndex((x,j)=>num[j]<rows.length/2&&x.trim().length>3);const pi=num.lastIndexOf(Math.max(...num));if(pi>=0&&pi!==map.name)map.price=pi}
-  const g=(r,k)=>String(r[map[k]]??'').trim();
-  return body.map(r=>({group:g(r,'group'),sub:g(r,'sub'),name:g(r,'name'),sku:g(r,'sku'),unit:g(r,'unit'),size:g(r,'size'),dealer:toNum(r[map.dealer]),opt:toNum(r[map.opt]),price:toNum(r[map.price]),cost:toNum(r[map.cost]),stock:toNum(r[map.stock]),min:toNum(r[map.min])})).filter(x=>x.name||x.group);
+  const g=(r,k)=>String(r[map[k]]??'').trim(),same=(a,b)=>a.toLowerCase().replace(/[\s×x*]/g,'')===b.toLowerCase().replace(/[\s×x*]/g,'');
+  return body.map(r=>({group:g(r,'group'),sub:g(r,'sub'),name:g(r,'name'),sku:same(g(r,'sku'),g(r,'size'))?'':g(r,'sku'),pack:g(r,'pack'),unit:g(r,'unit').replace(/\.$/,''),size:g(r,'size'),dealer:toNum(r[map.dealer]),opt:toNum(r[map.opt]),price:toNum(r[map.price]),cost:toNum(r[map.cost]),stock:toNum(r[map.stock]),min:toNum(r[map.min])})).filter(x=>x.name||x.group);
 }
 let impRows=[];
+// which existing product an import row updates: same name + size + packaging; the SKU counts only where it is unique,
+// because many price lists put a size or an English name into the "Артикул" column
+const pkey=o=>[o.name,o.size,o.pack].map(x=>String(x||'').toLowerCase().replace(/\s+/g,' ').trim()).join('|');
+function matcher(rows){
+  const prods=sorted('products'),byKey=new Map(prods.map(p=>[pkey(p),p]));
+  const cnt=new Map();for(const x of[...rows,...prods]){const k=String(x.sku||'').toLowerCase();if(k)cnt.set(k,(cnt.get(k)||0)+1)}
+  const bySku=new Map(prods.filter(p=>p.sku).map(p=>[p.sku.toLowerCase(),p]));
+  return r=>byKey.get(pkey(r))||(r.sku&&cnt.get(r.sku.toLowerCase())===2?bySku.get(r.sku.toLowerCase()):null)||null;
+}
 const mkInputs=()=>{const M=markups();return [['dealer','дилер'],['opt','опт'],['retail','розница']].map(([k,n])=>`<label style="display:flex;flex-direction:row;align-items:center;gap:4px">${n} +<input class="mk" data-mk="${k}" type="number" step="any" value="${M[k]}" style="width:64px">%</label>`).join('')};
 const readMk=()=>{const M=markups();frm.querySelectorAll('.mk').forEach(i=>M[i.dataset.mk]=+i.value||0);ls.set('crm_mk',JSON.stringify(M));return M};
 // prices of one import row after the "price is purchase" switch and the markup fill-in
@@ -637,12 +665,11 @@ function levels(r){
 function rImp(){
   const el=$('#imp-prev');
   if(!impRows.length){el.innerHTML='<p class="muted" style="padding:10px;margin:0">Вставьте список и нажмите «Разобрать».</p>';$('#imp-go').disabled=true;return}
-  const skus=new Map(sorted('products').filter(p=>p.sku).map(p=>[p.sku.toLowerCase(),p]));
-  const items=impRows.filter(r=>r.name),upd=items.filter(r=>r.sku&&skus.has(r.sku.toLowerCase())).length;
+  const find=matcher(impRows),items=impRows.filter(r=>r.name),upd=items.filter(r=>find(r)).length;
   const groups=new Set(impRows.filter(r=>r.group).map(r=>r.group+'\u0000'+r.sub));
   const hasG=groups.size>0;
   el.innerHTML=`<table><thead><tr>${hasG?'<th>Группа</th>':''}<th>Название</th><th>Размер</th><th>Артикул</th><th class="n">Закупка</th><th class="n">Дилер</th><th class="n">Опт</th><th class="n">Розница</th></tr></thead><tbody>${impRows.slice(0,200).map(r=>{const v=levels(r),f=x=>x?num(x):'—';return `<tr>${hasG?`<td class="muted">${esc(r.group)}${r.sub?' / '+esc(r.sub):''}</td>`:''}<td>${r.name?esc(r.name):'<span class="muted">— только группа —</span>'}</td><td>${esc(r.size)}</td><td class="muted">${esc(r.sku)}</td><td class="n">${f(v.cost)}</td><td class="n">${f(v.priceDealer)}</td><td class="n">${f(v.priceOpt)}</td><td class="n">${f(v.price)}</td></tr>`}).join('')}</tbody></table>${impRows.length>200?`<p class="muted" style="padding:8px">…и ещё ${impRows.length-200}</p>`:''}`;
-  $('#imp-sum').textContent=`Товаров ${items.length}: новых ${items.length-upd}, обновится по артикулу ${upd}.`+(hasG?` Групп и подгрупп в файле: ${groups.size}.`:'');
+  $('#imp-sum').textContent=`Товаров ${items.length}: новых ${items.length-upd}, обновится ${upd}.`+(hasG?` Групп и подгрупп в файле: ${groups.size}.`:'');
   $('#imp-go').disabled=false;$('#imp-go').textContent=items.length?'Загрузить '+items.length:'Загрузить группы';
 }
 function openImport(){
@@ -687,10 +714,10 @@ function openImport(){
       if(error){fail('Группы не загрузились',error);b.disabled=false;b.textContent='Повторить';return}
       for(const o of part)S.categories.set(o.id,o)}
     // 2) products
-    readMk();const skus=new Map(sorted('products').filter(p=>p.sku).map(p=>[p.sku.toLowerCase(),p]));
-    const out=impRows.map((r,i)=>[r,cats[i]]).filter(([r])=>r.name).map(([r,categoryId])=>{const old=r.sku&&skus.get(r.sku.toLowerCase()),v=levels(r);
-      if(old){const o={...old,name:r.name||old.name,size:r.size||old.size||'',unit:r.unit||old.unit,categoryId:categoryId||old.categoryId||''};for(const k in v)if(v[k])o[k]=v[k];if(r.stock)o.stock=r.stock;if(r.min)o.min=r.min;return o}
-      return{id:uid(),name:r.name,sku:r.sku,size:r.size,unit:r.unit||'шт',...v,stock:r.stock||0,min:r.min||0,categoryId}});
+    readMk();const find=matcher(impRows),seen=new Set();
+    const out=impRows.map((r,i)=>[r,cats[i]]).filter(([r])=>r.name).map(([r,categoryId])=>{let old=find(r);if(old&&seen.has(old.id))old=null;if(old)seen.add(old.id);const v=levels(r);
+      if(old){const o={...old,name:r.name||old.name,sku:r.sku||old.sku||'',size:r.size||old.size||'',pack:r.pack||old.pack||'',unit:r.unit||old.unit,categoryId:categoryId||old.categoryId||''};for(const k in v)if(v[k])o[k]=v[k];if(r.stock)o.stock=r.stock;if(r.min)o.min=r.min;return o}
+      return{id:uid(),name:r.name,sku:r.sku,size:r.size,pack:r.pack,unit:r.unit||'шт',...v,stock:r.stock||0,min:r.min||0,categoryId}});
     for(let i=0;i<out.length;i+=200){const part=out.slice(i,i+200);const {error}=await sb.from('products').upsert(part.map(o=>toRow('products',o)));
       if(error){fail('Импорт прервался',error);b.disabled=false;b.textContent='Повторить';return}
       for(const o of part)S.products.set(o.id,o)}
@@ -701,13 +728,13 @@ let xlsxP=null;
 const xlsxLib=()=>xlsxP||=new Promise((ok,no)=>{if(window.XLSX)return ok(window.XLSX);const sc=document.createElement('script');sc.src='/vendor/xlsx.full.min.js';sc.onload=()=>ok(window.XLSX);sc.onerror=()=>{xlsxP=null;no(new Error('библиотека Excel не загрузилась'))};document.head.append(sc)});
 $('#xls-p').onclick=async()=>{
   let X;try{X=await xlsxLib()}catch(e){toast(e.message);return}
-  const H=['Группа','Подгруппа','Наименование','Размер','Артикул','Ед.','Закупка','Дилер','Опт','Розница','Остаток','Мин. остаток'];
+  const H=['Группа','Подгруппа','Наименование','Размер','Упаковка','Артикул','Ед.','Закупка','Дилер','Опт','Розница','Остаток','Мин. остаток'];
   const split=id=>{const c=S.categories.get(id);if(!c)return['',''];const p=c.parentId&&S.categories.get(c.parentId);return p?[p.name,c.name]:[c.name,'']};
   const rows=[],used=new Set();
-  for(const p of sorted('products').sort((a,b)=>catPath(a.categoryId).localeCompare(catPath(b.categoryId),'ru')||a.name.localeCompare(b.name,'ru'))){used.add(p.categoryId);rows.push([...split(p.categoryId),p.name,p.size||'',p.sku||'',p.unit||'шт',+p.cost||0,+p.priceDealer||0,+p.priceOpt||0,+p.price||0,+p.stock||0,+p.min||0])}
+  for(const p of sorted('products').sort((a,b)=>catPath(a.categoryId).localeCompare(catPath(b.categoryId),'ru')||a.name.localeCompare(b.name,'ru'))){used.add(p.categoryId);rows.push([...split(p.categoryId),p.name,p.size||'',p.pack||'',p.sku||'',p.unit||'шт',+p.cost||0,+p.priceDealer||0,+p.priceOpt||0,+p.price||0,+p.stock||0,+p.min||0])}
   // groups without products still go to the file, so the nomenclature survives a round trip
-  for(const g of kids(''))for(const c of [g,...kids(g.id)])if(!used.has(c.id)&&!(c===g&&kids(g.id).length))rows.push([...split(c.id),...Array(10).fill('')])
-  const ws=X.utils.aoa_to_sheet([H,...rows]);ws['!cols']=[{wch:34},{wch:34},{wch:44},{wch:12},{wch:14},{wch:6},{wch:10},{wch:10},{wch:10},{wch:10},{wch:9},{wch:12}];ws['!autofilter']={ref:'A1:L'+(rows.length+1)};
+  for(const g of kids(''))for(const c of [g,...kids(g.id)])if(!used.has(c.id)&&!(c===g&&kids(g.id).length))rows.push([...split(c.id),...Array(11).fill('')])
+  const ws=X.utils.aoa_to_sheet([H,...rows]);ws['!cols']=[{wch:34},{wch:34},{wch:44},{wch:12},{wch:16},{wch:14},{wch:6},{wch:10},{wch:10},{wch:10},{wch:10},{wch:9},{wch:12}];ws['!autofilter']={ref:'A1:M'+(rows.length+1)};
   const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'Товары');X.writeFile(wb,'nomenklatura-'+today()+'.xlsx');
 };
 
@@ -733,9 +760,9 @@ $('#pl-p').onclick=()=>{
     const order=[];for(const g of kids(''))order.push(g.id,...kids(g.id).map(c=>c.id));
     const pos=id=>{const i=order.indexOf(id);return i<0?1e9:i};
     list.sort((a,b)=>pos(a.categoryId)-pos(b.categoryId)||a.name.localeCompare(b.name,'ru')||String(a.size||'').localeCompare(String(b.size||''),'ru',{numeric:true}));
-    const aoa=[[`Прайс-лист — ${({retail:'розничные',opt:'оптовые',dealer:'дилерские'})[t]} цены`+(cid?': '+S.categories.get(cid).name:'')],[`Цены в ${cur}, на ${fdate(today())}`],[],['Наименование','Размер','Артикул','Ед.','Цена']];
-    let last=null;for(const p of list){const g=catPath(p.categoryId)||'Прочее';if(g!==last){aoa.push([g]);last=g}aoa.push([p.name,p.size||'',p.sku||'',p.unit||'шт',levelPrice(p,t)])}
-    const ws=X.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:56},{wch:14},{wch:14},{wch:6},{wch:12}];
+    const aoa=[[`Прайс-лист — ${({retail:'розничные',opt:'оптовые',dealer:'дилерские'})[t]} цены`+(cid?': '+S.categories.get(cid).name:'')],[`Цены в ${cur}, на ${fdate(today())}`],[],['Наименование','Размер','Упаковка','Артикул','Ед.','Цена']];
+    let last=null;for(const p of list){const g=catPath(p.categoryId)||'Прочее';if(g!==last){aoa.push([g]);last=g}aoa.push([p.name,p.size||'',p.pack||'',p.sku||'',p.unit||'шт',levelPrice(p,t)])}
+    const ws=X.utils.aoa_to_sheet(aoa);ws['!cols']=[{wch:56},{wch:14},{wch:18},{wch:14},{wch:6},{wch:12}];
     const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'Прайс');X.writeFile(wb,`prais-${t}-${today()}.xlsx`);dlg.close()};
 };
 
