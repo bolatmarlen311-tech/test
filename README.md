@@ -9,7 +9,7 @@
 ## Устройство
 
 - `index.html` — вся CRM, без сборки.
-- `vendor/supabase.js` — клиент Supabase (supabase-js 2.49.4, лицензия MIT в `vendor/supabase-LICENSE`).
+- Клиент Supabase (supabase-js 2.49.4) загружается с cdn.jsdelivr.net с проверкой целостности (SRI).
 - Данные и вход — Supabase: таблицы `managers`, `clients`, `products`, `deals`, `crm_users`, защищённые RLS.
 - Хостинг — Vercel (статический сайт, настройки в `vercel.json`).
 
