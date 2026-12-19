@@ -79,7 +79,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--panel)}
 .pill{display:inline-block;font-size:13px;padding:2px 8px;border-radius:99px;background:var(--panel)}
 dialog{border:0;border-radius:6px;padding:0;width:min(680px,calc(100vw - 24px));max-height:calc(100% - 24px);background:var(--bg);color:var(--ink);box-shadow:0 20px 60px rgba(0,0,0,.35)}
 dialog::backdrop{background:rgba(10,20,25,.5)}
-dialog form{padding:22px;display:grid;gap:14px}
+.frm{padding:22px;display:grid;gap:14px}
 .f2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
 .items{display:grid;gap:8px}
 .item{display:grid;grid-template-columns:minmax(0,1fr) 80px 110px 44px;gap:6px;align-items:center}
@@ -159,7 +159,7 @@ dialog form{padding:22px;display:grid;gap:14px}
 </div>
 </main>
 
-<dialog id="dlg"><form id="frm" method="dialog"></form></dialog>
+<dialog id="dlg"><div id="frm" class="frm"></div></dialog>
 <div id="toast" hidden role="status"><span id="toast-t"></span><button class="sm" id="toast-u">Отменить</button></div>
 
 <script>
@@ -330,15 +330,17 @@ function rProducts(){
 const dlg=$('#dlg'),frm=$('#frm');
 let onSubmit=null;
 function field(id,label,val,type='text',extra=''){return `<label>${label}<input id="${id}" type="${type}" value="${esc(val)}" ${extra}></label>`}
-function foot(canDel){return `<div class="dfoot">${canDel?'<button type="button" class="del ghost" id="f-del">Удалить</button>':''}<button type="button" id="f-cancel">Отмена</button><button class="pri" type="submit">Сохранить</button></div>`}
+function foot(canDel){return `<div class="dfoot">${canDel?'<button type="button" class="del ghost" id="f-del">Удалить</button>':''}<button type="button" id="f-cancel">Отмена</button><button class="pri" type="button" id="f-save">Сохранить</button></div>`}
 function open(html,submit,del){
   frm.innerHTML=html;onSubmit=submit;
   $('#f-cancel').onclick=()=>dlg.close();
-  if(del)$('#f-del').onclick=()=>{dlg.close();del()};
+  const fd=$('#f-del');if(del&&fd)fd.onclick=()=>{dlg.close();del()};
   dlg.showModal();
   frm.querySelector('input,select')?.focus();
 }
-frm.addEventListener('submit',e=>{e.preventDefault();if(onSubmit&&onSubmit()!==false)dlg.close()});
+const submitNow=()=>{const bad=[...frm.querySelectorAll('input,select,textarea')].find(x=>!x.checkValidity());if(bad){bad.reportValidity();bad.focus();return}if(onSubmit&&onSubmit()!==false)dlg.close()};
+frm.addEventListener('click',e=>{if(e.target.closest('#f-save'))submitNow()});
+frm.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();submitNow()}});
 const val=id=>$('#'+id).value.trim();
 
 function editClient(id){
