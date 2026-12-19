@@ -189,7 +189,7 @@ body:not(.authed) main,body:not(.authed) nav,body:not(.authed) .meta{display:non
 <dialog id="dlg"><div id="frm" class="frm"></div></dialog>
 <div id="toast" hidden role="status"><span id="toast-t"></span><button class="sm" id="toast-u">Отменить</button></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js" integrity="sha384-rwykjmWNwVxboyFmvK9OXN0wj9hnMHA2aAHtits54DuACyCq0M2PrSNxhRb+hvXT" crossorigin="anonymous"></script>
+<script src="/vendor/supabase.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -217,7 +217,10 @@ const cname=id=>{const c=S.clients.get(id);return c?(c.company||c.name):'Без 
 const sorted=col=>[...S[col].values()];
 
 /* ---------- storage: Supabase ---------- */
-const SB_URL='https://kyyknmegwrnixvrabrvd.supabase.co',SB_KEY='sb_publishable__MItlRp4TtaqFOtSnxuP-Q_WKEt4RxF';
+const SB_DIRECT='https://kyyknmegwrnixvrabrvd.supabase.co';
+// on the deployed site, talk to Supabase through the site's own /sb proxy (see vercel.json), so a blocked supabase.co does not break the CRM
+const SB_URL=/vercel\.app$/.test(location.hostname)?location.origin+'/sb':SB_DIRECT,SB_KEY='sb_publishable__MItlRp4TtaqFOtSnxuP-Q_WKEt4RxF';
+if(!window.supabase){document.getElementById('a-msg').textContent='Не загрузилась библиотека входа. Обновите страницу (Ctrl+F5); если не поможет — отключите блокировщик рекламы или VPN.';throw new Error('supabase-js not loaded')}
 const sb=window.supabase.createClient(SB_URL,SB_KEY);
 const FIELDS={managers:['id','name','role','phone','email'],clients:['id','name','company','phone','email','city','note','managerId','created'],products:['id','name','sku','unit','cost','price','stock','min'],deals:['id','title','clientId','managerId','stage','date','note','items','stockOut']};
 const snake=f=>f.replace(/[A-Z]/g,c=>'_'+c.toLowerCase());
@@ -274,7 +277,7 @@ async function auth(kind){
   if(!email||password.length<6){authMsg('Введите email и пароль не короче 6 символов');return}
   authMsg(kind==='up'?'Регистрация…':'Вход…');
   const r=kind==='up'?await sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}}):await sb.auth.signInWithPassword({email,password});
-  if(r.error){authMsg(r.error.message==='Invalid login credentials'?'Неверный email или пароль':r.error.message);return}
+  if(r.error){const m=r.error.message||'';authMsg(m==='Invalid login credentials'?'Неверный email или пароль':/fetch|network/i.test(m)?'Нет связи с сервером. Проверьте интернет и попробуйте ещё раз.':m==='Email not confirmed'?'Email ещё не подтверждён — откройте ссылку из письма.':/already registered/i.test(m)?'Этот email уже зарегистрирован — нажмите «Войти».':m);return}
   if(kind==='up'&&!r.data.session){authMsg('Мы отправили письмо на '+email+'. Подтвердите адрес по ссылке из письма, затем войдите.');return}
   authMsg('');
 }
