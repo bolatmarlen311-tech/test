@@ -22,11 +22,13 @@ async function sb(path, token, init = {}) {
 const PT = { retail: 'розница', opt: 'опт', dealer: 'дилер' };
 const OPS = { to_pick: 'передан на склад', picking: 'в сборке', shortage: 'недостача на складе', picked: 'собран', ready: 'готов к отгрузке', shipped: 'отгружен', delivered: 'доставлен' };
 const KIND = { call: 'звонок', meet: 'встреча', msg: 'сообщение', note: 'заметка' };
-const RN = { admin: 'администратор', head: 'руководитель отдела продаж', manager: 'менеджер по продажам', warehouse: 'заведующий складом', loader: 'грузчик', logistics: 'логист' };
+const RN = { admin: 'администратор', head: 'руководитель отдела продаж', manager: 'менеджер по продажам', warehouse: 'заведующий складом', loader: 'грузчик', logistics: 'логист', mhead: 'руководитель монтажа', estimator: 'сметчик', foreman: 'прораб' };
+const OST = { lead: 'заявка', measure: 'замер', estimate: 'смета', contract: 'договор', work: 'в работе', done: 'сдан', closed: 'закрыт' };
+const MONT = ['admin', 'head', 'mhead', 'estimator', 'foreman'];
 
 // how the CRM is meant to be used, per role: the assistant teaches new staff from this
 const GUIDE = {
-  common: `Как устроена CRM: разделы Обзор, Мой день, Воронка сделок, Клиенты, Товары и склад, Склад, Доставка, Сотрудники, Помощник.
+  common: `Как устроена CRM: разделы Обзор, Мой день, Воронка сделок, Клиенты, Товары и склад, Склад, Доставка, Монтаж, Сотрудники, Помощник.
 Путь заказа: Новый лид → Переговоры → Счёт выставлен → Оплачено → менеджер в карточке сделки жмёт «Передать на склад» → завсклад назначает грузчика («Начать сборку») → грузчик собирает по ячейкам и отмечает позиции, жмёт «Собрано» или «Недостача» → завсклад проверяет, указывает места и паллеты, «Готово к отгрузке» → логист указывает машину и водителя, «Отгружено», потом «Доставлено» (при самовывозе это делает завсклад). Списание со склада — при отгрузке.
 Пока заказ на складе, менеджер не может менять позиции: нужно попросить завсклада вернуть заказ.
 Цены: у клиента тип цены (розница, опт, дилер). Минимальная цена продажи — самая низкая из трёх; ниже неё продаёт только РОП. Кратность: товар продаётся по N единиц (бухты), CRM предлагает округлить. Если свободного остатка нет — товар под заказ, срок поставки в карточке товара.`,
@@ -34,9 +36,19 @@ const GUIDE = {
   head: `Правила РОП: в «Моём дне» видна сводка по менеджерам — просроченные шаги, сделки без шага, забытые клиенты. Согласовывает цены ниже минимальной, раздаёт доступы, следит, чтобы оплаченные заказы уходили на склад в тот же день.`,
   warehouse: `Правила завсклада: раздел «Склад» — колонки К сборке, В сборке, Недостача, Собрано, Готово. Назначь грузчика, печатай листы сборки, проверяй собранное. Недостачу оформляй с причиной — менеджер увидит её. Следи за списком «Не хватает под резервы» и «Мало на складе». Цены не меняет, закупку не видит.`,
   loader: `Правила грузчика: в разделе «Склад» только твои заказы. Собирай по ячейкам сверху вниз, отмечай каждую позицию галочкой, затем «Собрано». Если чего-то нет — «Недостача» и напиши, чего не хватает.`,
+  montage: `Раздел «Монтаж» (строительно-монтажные работы): объекты проходят этапы Заявка → Замер → Смета → Договор → В работе → Сдан → Закрыт.
+Смета объекта = материалы из каталога (по типу цены заказчика, с кратностью) + работы из «Прайса работ» (цена для заказчика и сдельная ставка бригаде за единицу: метр трубы, точку, прибор).
+Сметчик составляет смету, руководитель монтажа утверждает. Если утверждённую смету изменить, она возвращается в черновик, прежняя версия сохраняется.
+Материалы на объект прораб заказывает из сметы кнопкой «Заказать на объект» во вкладке «Материалы» — заказ идёт по обычной цепочке склада: завсклад → грузчик → логист.
+Вкладка «Ведомость» — накопительная ведомость: по каждой позиции сметы сколько отпущено/выполнено и остаток; красным — перерасход.
+Прораб отмечает выполненные работы во вкладке «Работы и акты» и жмёт «Сформировать акт» — в акт попадают записи, ещё не вошедшие в акты. Акт: черновик → отправлен заказчику → подписан → оплачен (подписан и оплачен отмечает руководитель монтажа). Бригаде начисляется по подписанным актам по ставкам из сметы.
+Акт в CRM — печатная форма, а не официальный бланк.`,
+  mhead: `Правила руководителя монтажа: утверждай сметы, следи в «Сводке» за долгами заказчиков, перерасходом и маржой (ниже 15% — плохо). Отмечай подписанные и оплаченные акты, вноси суммы, полученные от заказчика. Объекты без движения и без прораба — первыми.`,
+  estimator: `Правила сметчика: на этапах «Замер» и «Смета» составь смету: материалы из каталога с учётом кратности и связанных фитингов, работы из прайса работ. Проверяй маржу. Держи прайс работ в актуальном виде (можно загрузить из Excel). После составления передай смету на утверждение руководителю монтажа.`,
+  foreman: `Правила прораба: у каждого объекта должен быть следующий шаг с датой. Заказывай материалы из сметы заранее (за 1–2 дня). Каждый день отмечай выполненные работы с объёмом и бригадой. Раз в 1–2 недели формируй акт и отправляй заказчику. При перерасходе материалов сообщи сметчику.`,
   logistics: `Правила логиста: раздел «Доставка» — Готово к отгрузке, В пути, Доставлено. Перед выездом укажи машину и водителя, жми «Отгружено»; после передачи клиенту — «Доставлено». Адрес и телефон клиента в карточке заказа.`,
 };
-const guideFor = role => GUIDE.common + '\n' + (GUIDE[role] || '') + (role === 'admin' || role === 'head' ? '\n' + GUIDE.manager : '');
+const guideFor = role => GUIDE.common + '\n' + (MONT.includes(role) ? GUIDE.montage + '\n' : '') + (GUIDE[role] || '') + (role === 'admin' || role === 'head' ? '\n' + GUIDE.manager : '');
 
 const ymd = d => new Date(d).toISOString().slice(0, 10);
 
@@ -59,6 +71,24 @@ function context(d, currency, opt = {}) {
   for (const x of d.deals) {
     const items = (x.items || []).map(i => `${prod[i.pid] || 'товар'} ×${i.qty} по ${i.price}`).join('; ');
     lines.push(`- ${x.date} | ${x.title} | ${cli[x.client_id] || 'без клиента'} | ${mgr[x.manager_id] || 'не назначен'} | ${STAGES[x.stage] || x.stage} | ${OPS[x.ops_status] || ''}${x.ops_note ? ' (' + x.ops_note.slice(0, 120) + ')' : ''} | ${x.next_step ? x.next_step.slice(0, 150) + (x.next_date ? ' до ' + x.next_date : '') : 'НЕТ'} | ${sum(x)} | ${items}${x.note ? ' | заметка: ' + x.note.slice(0, 200) : ''}`);
+  }
+  if (d.objects?.length) {
+    const wk = Object.fromEntries((d.works || []).map(w => [w.id, w]));
+    lines.push('\n# Монтаж: объекты (название | заказчик | адрес | этап | прораб | бригада | смета: материалы / работы / итого, статус | выполнено работ % | отпущено материалов | получено от заказчика | следующий шаг | акты)');
+    for (const o of d.objects) {
+      const mat = (o.materials || []).reduce((a, i) => a + i.qty * i.price, 0), w = (o.works || []).reduce((a, i) => a + i.qty * i.price, 0);
+      const logs = (d.work_logs || []).filter(l => l.object_id === o.id);
+      const doneW = logs.reduce((a, l) => a + (+l.qty || 0) * (+(o.works || []).find(x => x.wid === l.wid)?.price || +wk[l.wid]?.price || 0), 0);
+      const shipped = d.deals.filter(x => x.object_id === o.id && x.stage === 'shipped').reduce((a, x) => a + sum(x), 0);
+      const acts = (d.acts || []).filter(a => a.object_id === o.id).map(a => `№${a.no} ${a.status} ${+a.total}`).join(', ');
+      lines.push(`- ${o.title} | ${cli[o.client_id] || ''} | ${o.address || ''} | ${OST[o.stage] || o.stage} | ${mgr[o.foreman_id] || 'не назначен'} | ${(d.crews || []).find(c => c.id === o.crew_id)?.name || ''} | ${mat} / ${w} / ${mat + w}, ${o.est_status === 'approved' ? 'утверждена' : 'черновик'} | ${w ? Math.round(doneW / w * 100) : 0}% | ${shipped} | ${+o.paid} | ${o.next_step ? o.next_step.slice(0, 150) + (o.next_date ? ' до ' + o.next_date : '') : 'НЕТ'} | ${acts || 'нет'}`);
+      const est = [...(o.materials || []).map(i => `${prod[i.pid] || 'товар'} ×${i.qty} по ${i.price}`), ...(o.works || []).map(i => `${wk[i.wid]?.name || 'работа'} ×${i.qty} по ${i.price}`)].join('; ');
+      if (est) lines.push(`  смета: ${est.slice(0, 1500)}`);
+    }
+    if (d.works?.length) {
+      lines.push('\n# Прайс работ (работа | ед. | цена для заказчика' + (opt.rates ? ' | ставка бригаде' : '') + ')');
+      for (const x of d.works) lines.push(`- ${x.name} | ${x.unit} | ${+x.price}${opt.rates ? ' | ' + (+x.rate) : ''}`);
+    }
   }
   if (d.activities?.length) {
     lines.push('\n# Журнал контактов (дата | клиент | вид | кто | текст)');
@@ -127,14 +157,22 @@ async function loadData(token) {
     sb('/rest/v1/deals?select=id,title,client_id,manager_id,stage,date,note,items,ops_status,ops_note,next_step,next_date,delivery_date&order=date.desc&limit=400', token),
     sb('/rest/v1/activities?select=client_id,deal_id,kind,text,at,by&order=at.desc&limit=300', token).catch(() => []),
   ]);
+  const site = MONT.includes(role);
+  const [objects, works, crews, acts, work_logs] = site ? await Promise.all([
+    sb('/rest/v1/objects?select=id,title,client_id,address,foreman_id,crew_id,stage,start_date,end_date,next_step,next_date,materials,works,est_status,paid&order=created_at.desc&limit=200', token).catch(() => []),
+    sb('/rest/v1/works?select=id,name,unit,price,rate&limit=500', token).catch(() => []),
+    sb('/rest/v1/crews?select=id,name,lead&limit=100', token).catch(() => []),
+    sb('/rest/v1/acts?select=object_id,no,status,total,created_at&limit=500', token).catch(() => []),
+    sb('/rest/v1/work_logs?select=object_id,wid,qty,date&limit=3000', token).catch(() => []),
+  ]) : [[], [], [], [], []];
   // warehouse roles cannot read purchase prices: keep them out of the assistant too
-  const seesCost = ['admin', 'head', 'manager'].includes(role);
+  const seesCost = ['admin', 'head', 'manager', 'mhead', 'estimator'].includes(role);
   const cost = Object.fromEntries((costs || []).map(c => [c.product_id, +c.cost]));
   for (const p of products) p.cost = seesCost ? (cost[p.id] || Math.round((+p.price_dealer || 0) * 85) / 100) : '—';
-  return { role, data: { managers, products, clients, deals, activities } };
+  return { role, data: { managers, products, clients, deals, activities, objects, works, crews, acts, work_logs } };
 }
 
-const BASE = `Ты помощник сотрудников в CRM оптовой торговли сантехникой. Отвечай по-русски, коротко и по делу.
+const BASE = `Ты помощник сотрудников в CRM оптовой торговли сантехникой и монтажа инженерных систем. Отвечай по-русски, коротко и по делу.
 Опирайся только на данные CRM ниже; если данных не хватает, так и скажи и не выдумывай цифры, имена и цены.
 У каждого клиента свой тип цены (розница, опт или дилер): в предложениях и счетах бери цену товара этого типа, а закупочные цены клиентам не называй.
 Суммы считай аккуратно и указывай валюту. Ты не можешь сам менять данные в CRM — подскажи сотруднику, что нажать и где.
@@ -164,7 +202,26 @@ export default async function handler(req, res) {
   const who = `Сейчас с тобой говорит: ${meStaff ? meStaff.name : userEmail || 'сотрудник'}, роль — ${RN[role] || role}.`;
 
   let messages, maxTokens = 1500;
-  if (body?.mode === 'day_plan') {
+  const rates = MONT.includes(role);
+  if (body?.mode === 'day_plan' && ['mhead', 'estimator', 'foreman'].includes(role)) {
+    // montage staff: a foreman gets only own objects
+    if (role === 'foreman' && meStaff) data.objects = data.objects.filter(o => o.foreman_id === meStaff.id);
+    const ids = new Set(data.objects.map(o => o.id)), cl = new Set(data.objects.map(o => o.client_id));
+    data.deals = data.deals.filter(d => ids.has(d.object_id));
+    data.clients = data.clients.filter(c => cl.has(c.id));
+    data.activities = [];
+    const hints = (Array.isArray(body.hints) ? body.hints : []).slice(0, 60).map(h => '- ' + String(h).slice(0, 300)).join('\n');
+    const system = `${BASE}\n${who}\n${guideFor(role)}\n\n=== ДАННЫЕ CRM ===\n${context(data, currency, { noProducts: true, rates })}`;
+    messages = [{ role: 'system', content: system }, { role: 'user', content:
+`Составь план на сегодня по объектам монтажа для роли «${RN[role]}».
+Сигналы, которые CRM нашла автоматически:
+${hints || '- нет'}
+
+Формат: не больше 10 пунктов по важности (сначала деньги и сроки: неоплаченные и неподписанные акты, просроченные шаги и сроки сдачи, перерасход, объекты без движения; потом сметы и заказы материалов).
+Для каждого пункта: **объект** — что сделать и зачем (одна строка); если нужен звонок заказчику — готовая фраза (1–2 предложения).
+В конце одной строкой: что отметить в CRM в конце дня.` }];
+    maxTokens = 2000;
+  } else if (body?.mode === 'day_plan') {
     if (!['admin', 'head', 'manager'].includes(role)) return res.status(403).json({ error: 'План на день — для отдела продаж.' });
     // a manager always gets their own plan; the head may ask for any manager's
     let mid = role === 'manager' ? (meStaff?.id || '') : String(body.managerId || '');
@@ -214,7 +271,7 @@ ${hints || '- нет'}
       .slice(-12)
       .map(m => ({ role: m.role, content: m.content.slice(0, 4000) }));
     if (!chat.length || chat[chat.length - 1].role !== 'user') return res.status(400).json({ error: 'Пустой вопрос.' });
-    const system = `${BASE}\n${who}\n\n=== ИНСТРУКЦИЯ ДЛЯ РОЛИ ===\n${guideFor(role)}\n\n=== ДАННЫЕ CRM ===\n${context(data, currency)}`;
+    const system = `${BASE}\n${who}\n\n=== ИНСТРУКЦИЯ ДЛЯ РОЛИ ===\n${guideFor(role)}\n\n=== ДАННЫЕ CRM ===\n${context(data, currency, { rates })}`;
     messages = [{ role: 'system', content: system }, ...chat];
   }
 
