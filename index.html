@@ -173,6 +173,7 @@ table.ved tr.ovr td{background:color-mix(in srgb,var(--red) 10%,transparent)}tab
       <a href="#warehouse">Склад</a>
       <a href="#delivery">Доставка</a>
       <a href="#montage">Монтаж</a>
+      <a href="#tenders">Тендеры</a>
       <a href="#managers">Сотрудники</a>
       <a href="#assistant">Помощник</a>
     </nav>
@@ -243,7 +244,7 @@ table.ved tr.ovr td{background:color-mix(in srgb,var(--red) 10%,transparent)}tab
   <div class="panel" id="access" style="margin-top:28px">
     <h3>Доступ к CRM</h3>
     <p class="muted" style="margin-top:0">Войти в CRM могут только эти email. Сотрудник регистрируется на странице входа с тем же адресом.</p>
-    <div class="bar" id="acc-add"><input id="acc-email" type="email" placeholder="email сотрудника" aria-label="Email сотрудника"><select id="acc-role" style="width:auto"><option value="manager">Менеджер по продажам</option><option value="head">РОП</option><option value="warehouse">Завсклад</option><option value="loader">Грузчик</option><option value="logistics">Логист</option><option value="mhead">Руководитель монтажа</option><option value="estimator">Сметчик</option><option value="foreman">Прораб</option><option value="admin">Администратор</option></select><button class="pri" id="acc-btn">Дать доступ</button></div>
+    <div class="bar" id="acc-add"><input id="acc-email" type="email" placeholder="email сотрудника" aria-label="Email сотрудника"><select id="acc-role" style="width:auto"><option value="manager">Менеджер по продажам</option><option value="head">РОП</option><option value="warehouse">Завсклад</option><option value="loader">Грузчик</option><option value="logistics">Логист</option><option value="mhead">Руководитель монтажа</option><option value="estimator">Сметчик</option><option value="foreman">Прораб</option><option value="tender_head">Руководитель тендеров (госзакуп, Самрук)</option><option value="tender">Тендерный специалист</option><option value="admin">Администратор</option></select><button class="pri" id="acc-btn">Дать доступ</button></div>
     <div id="acc-list"></div>
   </div>
   <p class="note">Выручка — по сделкам на этапах «Оплачено» и «Отгружено». Конверсия — доля выигранных среди закрытых сделок менеджера.</p>
@@ -285,6 +286,14 @@ table.ved tr.ovr td{background:color-mix(in srgb,var(--red) 10%,transparent)}tab
   <div id="mt-summary" hidden><div id="ms-list" class="scroll"></div></div>
 </section>
 
+<section id="v-tenders" hidden>
+  <div class="bar"><h2>Тендеры</h2><div class="dtabs" id="tn-tabs" style="margin:0;flex:1;border:0"><button type="button" data-tt="board" class="on">Доска</button><button type="button" data-tt="sum">Сводка</button></div><button class="pri" id="tn-add">Новый тендер</button></div>
+  <div class="bar"><input id="q-tn" type="search" placeholder="Предмет, заказчик, номер, площадка" aria-label="Поиск тендеров"><select id="f-tdir" aria-label="Направление" style="width:auto;flex:0 1 260px"></select></div>
+  <div id="tt-board"><div class="board" id="tn-board"></div>
+    <p class="note">Два направления: Госзакуп и Самрук-Казына — тендерный отдел; тендеры строительных компаний — монтаж. Каждый видит только своё направление. Выигранный тендер одной кнопкой становится объектом монтажа с расчётом в смете.</p></div>
+  <div id="tt-sum" hidden><div id="tn-sum" class="scroll"></div></div>
+</section>
+
 <section id="v-assistant" hidden>
   <div class="bar"><h2>Помощник</h2><button id="ai-clear">Новый разговор</button></div>
   <div class="chat">
@@ -307,8 +316,8 @@ table.ved tr.ovr td{background:color-mix(in srgb,var(--red) 10%,transparent)}tab
 {
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const COLS=['categories','clients','products','deals','managers','activities','works','crews','objects','acts','work_logs'];
-const S={categories:new Map,clients:new Map,products:new Map,deals:new Map,managers:new Map,activities:new Map,works:new Map,crews:new Map,objects:new Map,acts:new Map,work_logs:new Map};
+const COLS=['categories','clients','products','deals','managers','activities','works','crews','objects','acts','work_logs','tenders'];
+const S={categories:new Map,clients:new Map,products:new Map,deals:new Map,managers:new Map,activities:new Map,works:new Map,crews:new Map,objects:new Map,acts:new Map,work_logs:new Map,tenders:new Map};
 const STAGES=[['lead','Новый лид'],['talk','Переговоры'],['invoice','Счёт выставлен'],['paid','Оплачено'],['shipped','Отгружено'],['lost','Отказ']];
 const SN=Object.fromEntries(STAGES);
 const WON=['paid','shipped'],OPEN=['lead','talk','invoice'];
@@ -356,7 +365,8 @@ const FIELDS={categories:['id','name','parentId','sort','docs'],managers:['id','
   works:['id','name','unit','price','rate','grp','sort'],crews:['id','name','lead','phone','members','note'],
   objects:['id','title','clientId','address','foremanId','crewId','stage','startDate','endDate','nextStep','nextDate','note','materials','works','estStatus','paid','docs'],
   acts:['id','objectId','no','dateFrom','dateTo','items','total','crewTotal','crewId','status','note','by'],
-  work_logs:['id','objectId','wid','qty','date','crewId','note','actId','by']};
+  work_logs:['id','objectId','wid','qty','date','crewId','note','actId','by'],
+  tenders:['id','direction','title','platform','number','url','customer','customerBin','address','budget','ourPrice','stage','qDeadline','submitDeadline','openDate','resultDate','ownerId','nextStep','nextDate','note','priceType','materials','works','checklist','docs','guarantee','guaranteePaid','guaranteeReturned','contractGuarantee','winner','winnerPrice','lostReason','objectId','terms']};
 const COSTS=new Map();
 const snake=f=>f.replace(/[A-Z]/g,c=>'_'+c.toLowerCase());
 function toRow(col,o){const r={};for(const f of FIELDS[col]){let v=o[f];if(v===undefined){if(col!=='products')continue;v=PNUM.includes(f)?0:f==='related'||f==='docs'?[]:null}if(col==='products'&&PNUM.includes(f))v=+v||0;if(v===''&&(/Id$/.test(f)||/date$/i.test(f)||f==='created'))v=null;r[snake(f)]=v}return r}
@@ -365,6 +375,7 @@ function fromRow(col,r){const o={};for(const f of FIELDS[col]){const v=r[snake(f
   if(col==='objects'){o.materials=o.materials||[];o.works=o.works||[];o.docs=o.docs||[];o.paid=+o.paid||0;o.estVersion=+r.est_version||1;o.estHistory=r.est_history||[];o.createdAt=r.created_at||'';for(const k of['nextStep','nextDate','startDate','endDate','address','note'])o[k]=o[k]||''}
   if(col==='acts'){o.no=+o.no||0;o.total=+o.total||0;o.crewTotal=+o.crewTotal||0;o.items=o.items||[];o.createdAt=r.created_at||''}
   if(col==='work_logs')o.qty=+o.qty||0;
+  if(col==='tenders'){for(const k of['budget','ourPrice','guarantee','contractGuarantee','winnerPrice'])o[k]=+o[k]||0;for(const k of['materials','works','checklist','docs'])o[k]=o[k]||[];for(const k of['nextStep','nextDate','resultDate','platform','note','terms'])o[k]=o[k]||'';o.createdAt=r.created_at||''}
   return o}
 const fail=(what,e)=>{if(e)toast(what+': '+(e.message||e))};
 // a refused write (role rules in the database) must not leave the screen showing a change that did not happen
@@ -386,15 +397,16 @@ function remove(col,id){
 function setStatus(t){$('#status').textContent=t}
 let me=null,isAdmin=false,channel=null,rT=0,ROLE='';
 /* ---------- roles ---------- */
-const RN={admin:'Администратор',head:'РОП',manager:'Менеджер по продажам',warehouse:'Завсклад',loader:'Грузчик',logistics:'Логист',mhead:'Руководитель монтажа',estimator:'Сметчик',foreman:'Прораб'};
-const DEPT={sales:'Продажи',head:'Руководство продаж',warehouse:'Склад',loader:'Склад (грузчик)',logistics:'Логистика',montage:'Монтаж',other:'Другое'};
+const RN={admin:'Администратор',head:'РОП',manager:'Менеджер по продажам',warehouse:'Завсклад',loader:'Грузчик',logistics:'Логист',mhead:'Руководитель монтажа',estimator:'Сметчик',foreman:'Прораб',tender_head:'Руководитель тендеров (госзакуп, Самрук)',tender:'Тендерный специалист'};
+const DEPT={sales:'Продажи',head:'Руководство продаж',warehouse:'Склад',loader:'Склад (грузчик)',logistics:'Логистика',montage:'Монтаж',tender:'Тендеры',other:'Другое'};
 const isSales=()=>['admin','head','manager'].includes(ROLE);
 const canPrice=()=>['admin','head'].includes(ROLE);
 const canCatalog=()=>['admin','head','warehouse'].includes(ROLE);
-const ALLV=['overview','today','pipeline','clients','products','warehouse','delivery','montage','managers','assistant'];
+const ALLV=['overview','today','pipeline','clients','products','warehouse','delivery','montage','tenders','managers','assistant'];
 const ROLE_VIEWS={admin:ALLV,head:ALLV,manager:['today','overview','pipeline','clients','products','warehouse','delivery','assistant'],
   warehouse:['warehouse','delivery','products','assistant'],loader:['warehouse','products','assistant'],logistics:['delivery','warehouse','products','clients','assistant'],
-  mhead:['montage','today','clients','products','warehouse','delivery','managers','assistant'],estimator:['montage','today','products','clients','assistant'],foreman:['montage','today','products','delivery','assistant']};
+  mhead:['montage','tenders','today','clients','products','warehouse','delivery','managers','assistant'],estimator:['montage','tenders','today','products','clients','assistant'],
+  tender_head:['tenders','today','products','managers','assistant'],tender:['tenders','today','products','assistant'],foreman:['montage','today','products','delivery','assistant']};
 const myViews=()=>ROLE_VIEWS[ROLE]||['products'];
 const USERS=new Map();
 const later=()=>{clearTimeout(rT);rT=setTimeout(render,60)};
@@ -495,7 +507,7 @@ function applyRole(){
 addEventListener('hashchange',route);route();
 
 /* ---------- render ---------- */
-function render(){RES=reserved();rToday();rMgrFilter();rOverview();rBoard();rClients();rCats();rProducts();rManagers();rWarehouse();rDelivery();rMontage()}
+function render(){RES=reserved();rToday();rMgrFilter();rOverview();rBoard();rClients();rCats();rProducts();rManagers();rWarehouse();rDelivery();rMontage();rTenders()}
 let mgrKey='';
 function rMgrFilter(){
   const el=$('#f-mgr'),k=sorted('managers').map(m=>m.id+m.name).join('|');
@@ -510,7 +522,7 @@ function rAccess(){
 }
 function rManagers(){
   rAccess();
-  const deals=sorted('deals'),order=['head','sales','montage','warehouse','loader','logistics','other'];
+  const deals=sorted('deals'),order=['head','sales','montage','tender','warehouse','loader','logistics','other'];
   const list=sorted('managers').sort((a,b)=>order.indexOf(a.dept)-order.indexOf(b.dept)||a.name.localeCompare(b.name,'ru'));
   if(!list.length){$('#managers').innerHTML='<div class="empty">Сотрудников пока нет — нажмите «Новый сотрудник»</div>';return}
   const login=m=>{const u=m.email&&USERS.get(m.email.toLowerCase());return u?`<span class="st ready">вход: ${esc(RN[u.role]||u.role)}</span>`:'<span class="st">нет входа</span>'};
@@ -1014,7 +1026,7 @@ const isMont=()=>['admin','head',...MROLES].includes(ROLE);
 const mBoss=()=>['admin','head','mhead'].includes(ROLE);
 const canEst=()=>['admin','head','mhead','estimator'].includes(ROLE);
 const canSite=()=>['admin','head','mhead','foreman'].includes(ROLE);
-const canMargin=()=>['admin','head','mhead','estimator'].includes(ROLE);
+const canMargin=()=>['admin','head','mhead','estimator','tender'].includes(ROLE);
 const wName=id=>S.works.get(id)?.name||'Работа удалена';
 const crewName=id=>S.crews.get(id)?.name||'';
 const objDeals=o=>sorted('deals').filter(d=>d.objectId===o.id);
@@ -1137,19 +1149,19 @@ async function saveObj(no,o0){
 }
 
 /* --- estimate editor --- */
-function estEditor(o,est){
+function estEditor(o,est,opt={}){
   const dis=est?'':'disabled',marg=canMargin();
   const wopts=sel=>`<option value="">— работа —</option>${[...new Set(sorted('works').map(w=>w.grp||'Прочее'))].map(g=>`<optgroup label="${esc(g)}">${sorted('works').filter(w=>(w.grp||'Прочее')===g).sort((a,b)=>a.sort-b.sort).map(w=>`<option value="${esc(w.id)}" ${w.id===sel?'selected':''}>${esc(w.name)}, ${esc(w.unit)}</option>`).join('')}</optgroup>`).join('')}`;
   const mrow=i=>`<div class="item erow"><input class="e-p" list="o-pl" value="${esc(i.pid?pLabels.back.get(i.pid)||'':'')}" placeholder="Начните вводить товар" aria-label="Материал" ${dis}><input class="e-q" type="number" min="0" step="any" value="${esc(i.qty??'')}" aria-label="Количество" ${dis}><input class="e-pr" type="number" min="0" step="any" value="${esc(i.price??'')}" aria-label="Цена" ${dis}><button type="button" class="ghost e-x" aria-label="Убрать" ${dis}>✕</button><div class="warn e-w" hidden></div></div>`;
   const wrow=i=>`<div class="item wrow"><select class="w-id" aria-label="Работа" ${dis}>${wopts(i.wid)}</select><input class="w-q" type="number" min="0" step="any" value="${esc(i.qty??'')}" aria-label="Объём" ${dis}><input class="w-pr" type="number" min="0" step="any" value="${esc(i.price??'')}" aria-label="Цена" ${dis}><button type="button" class="ghost w-x" aria-label="Убрать" ${dis}>✕</button><input type="hidden" class="w-rate" value="${esc(i.rate??'')}"><div class="warn w-w" hidden></div></div>`;
-  return `<p class="note" style="margin:0">Смета: ${o.estStatus==='approved'?'<b>утверждена</b>':'черновик'} · версия ${o.estVersion||1}${(o.estHistory||[]).length?` · прежних версий: ${o.estHistory.length}`:''}. ${est?'Цены материалов подставляются по типу цены заказчика, работ — из прайса работ.':'Смету составляет сметчик.'}</p>
+  return `${opt.tender?`<p class="note" style="margin:0">Расчёт цены заявки: материалы из каталога, работы из прайса работ. Цены материалов — по уровню «${PT[o.priceType||'retail']}» (меняется во вкладке «Общее»).</p>`:`<p class="note" style="margin:0">Смета: ${o.estStatus==='approved'?'<b>утверждена</b>':'черновик'} · версия ${o.estVersion||1}${(o.estHistory||[]).length?` · прежних версий: ${o.estHistory.length}`:''}. ${est?'Цены материалов подставляются по типу цены заказчика, работ — из прайса работ.':'Смету составляет сметчик.'}</p>`}
   <div class="bar" style="margin:10px 0 6px"><h3 style="flex:1;margin:0">Материалы</h3>${est?'<button type="button" class="sm" id="e-fit">+ Фитинги к трубам</button><button type="button" class="sm" id="e-add">+ Материал</button>':''}</div>
   <div class="items" id="e-mat">${(o.materials.length?o.materials:est?[{}]:[]).map(mrow).join('')||'<div class="muted">Материалов нет</div>'}</div>
   <div class="bar" style="margin:14px 0 6px"><h3 style="flex:1;margin:0">Работы</h3>${est?'<button type="button" class="sm" id="w-add">+ Работа</button>':''}</div>
   <div class="items" id="e-wk">${(o.works.length?o.works:est?[{}]:[]).map(wrow).join('')||'<div class="muted">Работ нет</div>'}</div>
   <div id="e-tot" style="margin-top:12px"></div>
-  <div class="bar" style="margin:10px 0 0"><button type="button" class="sm" id="e-print">Печать сметы для заказчика</button>${mBoss()?`<button type="button" class="sm ${o.estStatus==='approved'?'':'pri'}" id="e-appr">${o.estStatus==='approved'?'Вернуть в черновик':'Утвердить смету'}</button>`:''}${(o.estHistory||[]).length?'<button type="button" class="sm ghost" id="e-hist">Прежние версии</button>':''}</div>
-  ${marg?'':'<p class="note">Себестоимость и маржу видят руководитель монтажа и сметчик.</p>'}
+  <div class="bar" style="margin:10px 0 0"><button type="button" class="sm" id="e-print">${opt.tender?'Печать расчёта':'Печать сметы для заказчика'}</button>${mBoss()&&!opt.tender?`<button type="button" class="sm ${o.estStatus==='approved'?'':'pri'}" id="e-appr">${o.estStatus==='approved'?'Вернуть в черновик':'Утвердить смету'}</button>`:''}${(o.estHistory||[]).length&&!opt.tender?'<button type="button" class="sm ghost" id="e-hist">Прежние версии</button>':''}</div>
+  ${marg||opt.tender?'':'<p class="note">Себестоимость и маржу видят руководитель монтажа и сметчик.</p>'}
   <template id="e-mrow">${mrow({})}</template><template id="e-wrow">${wrow({})}</template>`;
 }
 function readEst(){
@@ -1157,12 +1169,13 @@ function readEst(){
   frm.querySelectorAll('#e-mat .erow').forEach(r=>{const l=r.querySelector('.e-p').value.trim();if(!l)return;const pid=pLabels.m.get(l);if(!pid){bad=true;r.querySelector('.e-p').setCustomValidity('Выберите товар из списка');return}
     r.querySelector('.e-p').setCustomValidity('');materials.push({pid,qty:+r.querySelector('.e-q').value||0,price:+r.querySelector('.e-pr').value||0})});
   frm.querySelectorAll('#e-wk .wrow').forEach(r=>{const wid=r.querySelector('.w-id').value;if(!wid)return;const w=S.works.get(wid);works.push({wid,qty:+r.querySelector('.w-q').value||0,price:+r.querySelector('.w-pr').value||0,rate:+r.querySelector('.w-rate').value||+w?.rate||0})});
-  if(bad){toast('В смете есть материал не из каталога — выберите его из списка');frm.querySelector('#o-tabs [data-otab="est"]').click();return null}
+  if(bad){toast('В смете есть материал не из каталога — выберите его из списка');frm.querySelector('[data-otab="est"]')?.click();return null}
   return{materials,works};
 }
-function bindEst(o,est){
+function bindEst(o,est,opt={}){
   const box=$('#e-mat'),wb=$('#e-wk');
   const cid=()=>$('#o-client')?.value||o.clientId;
+  const priceOf=p=>opt.price?opt.price(p):clientPrice(p,cid());
   const recalc=()=>{
     let mat=0,wk=0,mc=0,wc=0;
     box.querySelectorAll('.erow').forEach(r=>{const pid=pLabels.m.get(r.querySelector('.e-p').value.trim()),p=S.products.get(pid),q=+r.querySelector('.e-q').value||0,pr=+r.querySelector('.e-pr').value||0;mat+=q*pr;if(p)mc+=q*costOf(p);
@@ -1172,19 +1185,20 @@ function bindEst(o,est){
     wb.querySelectorAll('.wrow').forEach(r=>{const q=+r.querySelector('.w-q').value||0;wk+=q*(+r.querySelector('.w-pr').value||0);wc+=q*(+r.querySelector('.w-rate').value||0)});
     const t=mat+wk,mg=t?Math.round((t-mc-wc)/t*100):0;
     $('#e-tot').innerHTML=`<div class="tot" style="font-size:18px">Материалы: ${money(mat)} · Работы: ${money(wk)}</div><div class="tot">Итого по смете: ${money(t)}</div>${canMargin()&&t?`<p class="note" style="text-align:right;margin:2px 0 0">Себестоимость материалов ${money(mc)} · оплата бригаде ${money(wc)} · маржа <b class="${mg<15?'low':''}">${mg}%</b> (${money(t-mc-wc)})</p>`:''}`;
+    opt.onTotal?.(t,mc+wc);
   };
   if(est){
     const add=(sel,tpl)=>{const t=$(tpl).content.firstElementChild.cloneNode(true);$(sel).querySelector('.muted')?.remove();$(sel).append(t);t.querySelector('input,select').focus();return t};
     $('#e-add').onclick=()=>add('#e-mat','#e-mrow');$('#w-add').onclick=()=>add('#e-wk','#e-wrow');
     $('#e-fit').onclick=()=>{const have=new Set([...box.querySelectorAll('.e-p')].map(i=>pLabels.m.get(i.value.trim())).filter(Boolean));let n=0;
-      for(const pid of [...have]){const p=S.products.get(pid);for(const r of p?.related||[])if(!have.has(r)&&S.products.has(r)){const t=add('#e-mat','#e-mrow');t.querySelector('.e-p').value=pLabels.back.get(r);t.querySelector('.e-q').value=S.products.get(r).multiple||1;t.querySelector('.e-pr').value=clientPrice(S.products.get(r),cid());have.add(r);n++}}
+      for(const pid of [...have]){const p=S.products.get(pid);for(const r of p?.related||[])if(!have.has(r)&&S.products.has(r)){const t=add('#e-mat','#e-mrow');t.querySelector('.e-p').value=pLabels.back.get(r);t.querySelector('.e-q').value=S.products.get(r).multiple||1;t.querySelector('.e-pr').value=priceOf(S.products.get(r));have.add(r);n++}}
       toast(n?'Добавлено фитингов: '+n:'У выбранных материалов нет связанных фитингов в карточках товаров');recalc()};
-    box.addEventListener('change',e=>{const i=e.target.closest('.e-p');if(i){const p=S.products.get(pLabels.m.get(i.value.trim()));const r=i.closest('.erow');if(p){i.setCustomValidity('');if(!r.querySelector('.e-pr').value)r.querySelector('.e-pr').value=clientPrice(p,cid());if(!r.querySelector('.e-q').value)r.querySelector('.e-q').value=p.multiple||1}}recalc()});
+    box.addEventListener('change',e=>{const i=e.target.closest('.e-p');if(i){const p=S.products.get(pLabels.m.get(i.value.trim()));const r=i.closest('.erow');if(p){i.setCustomValidity('');if(!r.querySelector('.e-pr').value)r.querySelector('.e-pr').value=priceOf(p);if(!r.querySelector('.e-q').value)r.querySelector('.e-q').value=p.multiple||1}}recalc()});
     wb.addEventListener('change',e=>{const s=e.target.closest('.w-id');if(s){const w=S.works.get(s.value),r=s.closest('.wrow');if(w){r.querySelector('.w-pr').value=w.price;r.querySelector('.w-rate').value=w.rate;if(!r.querySelector('.w-q').value)r.querySelector('.w-q').value=1}}recalc()});
     for(const b of[box,wb]){b.addEventListener('input',recalc);b.addEventListener('click',e=>{const x=e.target.closest('.e-x,.w-x');if(x){x.closest('.item').remove();recalc();return}const rb=e.target.closest('[data-eround]');if(rb){rb.closest('.erow').querySelector('.e-q').value=rb.dataset.eround;recalc()}})}
     $('#o-client')?.addEventListener('change',()=>{if(box.querySelector('.e-p')?.value&&confirm('Пересчитать цены материалов по типу цены нового заказчика?')){box.querySelectorAll('.erow').forEach(r=>{const p=S.products.get(pLabels.m.get(r.querySelector('.e-p').value.trim()));if(p)r.querySelector('.e-pr').value=clientPrice(p,cid())});recalc()}});
   }
-  $('#e-print').onclick=()=>{const r=est?readEst():{materials:o.materials,works:o.works};if(r)printEstimate({...o,...r,clientId:cid(),title:$('#o-title').value||o.title,address:$('#o-addr').value||o.address})};
+  $('#e-print').onclick=()=>{const r=est?readEst():{materials:o.materials,works:o.works};if(!r)return;if(opt.print)opt.print(r);else printEstimate({...o,...r,clientId:cid(),title:$('#o-title').value||o.title,address:$('#o-addr').value||o.address})};
   const ap=$('#e-appr');if(ap)ap.onclick=async()=>{const r=est?readEst():null;if(!r)return;
     if(!r.materials.length&&!r.works.length){toast('Смета пустая');return}
     const no=collectObj(o);if(!no)return;no.estStatus=o.estStatus==='approved'?'draft':'approved';
@@ -1201,8 +1215,8 @@ function printEstimate(o){
   const wrows=(o.works||[]).map((i,n)=>{const w=S.works.get(i.wid)||{};return `<tr><td>${n+1}</td><td>${esc(w.name||'')}</td><td>${esc(w.unit||'')}</td><td class="n">${num(i.qty)}</td><td class="n">${money(i.price)}</td><td class="n">${money(i.qty*i.price)}</td></tr>`}).join('');
   const head='<thead><tr><th>№</th><th>Наименование</th><th>Ед.</th><th class="n">Кол-во</th><th class="n">Цена</th><th class="n">Сумма</th></tr></thead>';
   win.document.write(`<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Смета — ${esc(o.title)}</title><style>body{font:14px/1.4 system-ui,sans-serif;margin:28px;max-width:900px;color:#111}h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:18px 0 0}table{border-collapse:collapse;width:100%;margin:8px 0}th,td{border:1px solid #bbb;padding:6px 8px;text-align:left;vertical-align:top}th{background:#f1f4f6}.n{text-align:right}.tot{text-align:right;font-weight:600}.big{font-size:18px}@media print{button{display:none}body{margin:12mm}}</style></head><body>
-  <button onclick="print()" style="float:right;padding:8px 14px">Печать / PDF</button><h1>Смета на монтажные работы и материалы</h1>
-  <p>Объект: <b>${esc(o.title)}</b>${o.address?', '+esc(o.address):''}<br>Заказчик: <b>${esc(cname(o.clientId))}</b>${c?.name&&c?.company?' ('+esc(c.name)+')':''}${c?.phone?', '+esc(c.phone):''}<br>Дата: ${esc(fdate(today()))} · версия ${o.estVersion||1}${o.estStatus==='approved'?'':' (предварительная)'}</p>
+  <button onclick="print()" style="float:right;padding:8px 14px">Печать / PDF</button><h1>${esc(o.printTitle||'Смета на монтажные работы и материалы')}</h1>
+  <p>${o.printTitle?'Закупка':'Объект'}: <b>${esc(o.title)}</b>${o.address?', '+esc(o.address):''}<br>Заказчик: <b>${esc(o.customer||cname(o.clientId))}</b>${c?.name&&c?.company?' ('+esc(c.name)+')':''}${c?.phone?', '+esc(c.phone):''}<br>Дата: ${esc(fdate(today()))} · версия ${o.estVersion||1}${o.estStatus==='approved'?'':' (предварительная)'}</p>
   ${mrows?`<h2>1. Материалы</h2><table>${head}<tbody>${mrows}</tbody></table><p class="tot">Итого материалы: ${money(T.mat)}</p>`:''}
   ${wrows?`<h2>${mrows?'2':'1'}. Работы</h2><table>${head}<tbody>${wrows}</tbody></table><p class="tot">Итого работы: ${money(T.wk)}</p>`:''}
   <p class="tot big">ВСЕГО ПО СМЕТЕ: ${money(T.t)}</p>
@@ -1478,6 +1492,7 @@ function rTodayMontage(){
     .map(([l,v,hot])=>`<div class="kpi${hot&&v?' hot':''}"><span>${l}</span><b>${v}</b></div>`).join('');
   const note=ROLE==='foreman'&&!myMid()?'<p class="note">Ваша почта не привязана к сотруднику — показаны все объекты. Попросите руководителя указать вашу почту в разделе «Сотрудники».</p>':'';
   $('#t-list').innerHTML=note+(hs.length?hs.map(hintRow).join(''):'<div class="muted">Срочных задач по объектам нет.</div>');
+  const th=tHints();if(th.length)$('#t-list').insertAdjacentHTML('beforeend','<h3 style="margin:14px 0 2px">Тендеры</h3>'+th.map(tHintRow).join(''));
 }
 const hintRow=h=>`<div class="hint p${h.p}"><span class="lb">${h.lb}</span><span class="tx">${h.tx}</span>${h.obj?`<button class="sm" data-obj="${esc(h.obj)}">Открыть</button>`:'<span></span>'}</div>`;
 
@@ -1494,6 +1509,197 @@ document.addEventListener('click',e=>{
   const wk=e.target.closest('[data-wk]');if(wk){editWork(wk.dataset.wk);return}
   const cr=e.target.closest('[data-crew]');if(cr){editCrew(cr.dataset.crew)}
 });
+
+
+/* ---------- tenders: gov (Госзакуп, Самрук-Казына) and construction companies ---------- */
+const TST=[['found','Найден'],['study','Изучаем'],['prepare','Готовим заявку'],['submitted','Подана'],['results','Итоги'],['won','Выиграли'],['lost','Проиграли'],['declined','Отказались']],TSN=Object.fromEntries(TST);
+const TACTIVE=['found','study','prepare','submitted','results'];
+const TDIR={gov:'Госзакуп и Самрук-Казына',build:'Строительные компании'};
+const GOVP={goszakup:'Госзакуп (goszakup.gov.kz)',samruk:'Самрук-Казына (zakup.sk.kz)',other:'Другая площадка'};
+const TROLES=['tender_head','tender'];
+const tDirs=()=>({admin:['gov','build'],tender:['gov','build'],tender_head:['gov'],mhead:['build'],estimator:['build']})[ROLE]||[];
+const canTender=()=>tDirs().length>0;
+const tBoss=d=>ROLE==='admin'||(ROLE==='tender_head'&&d==='gov')||(ROLE==='mhead'&&d==='build');
+const TCHECK={gov:['Заявка на участие','Техническая спецификация / техническое предложение','Обеспечение заявки (гарантия или платёж)','Лицензии и разрешения, если требуются','Справка об отсутствии налоговой задолженности','Сведения о квалификации: опыт, договоры, акты','Сведения о персонале и технике','Ценовое предложение','ЭЦП руководителя действует'],
+  build:['Анкета / заявка участника','Коммерческое предложение (расчёт)','График и сроки работ','Опыт аналогичных объектов','Лицензия СМР и допуски','Реквизиты и учредительные документы','Условия оплаты и аванса согласованы']};
+const platName=t=>t.direction==='gov'?(GOVP[t.platform]||t.platform||''):(t.platform||'');
+const toLocal=iso=>{if(!iso)return'';const d=new Date(iso);return ymd(d)+'T'+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const fromLocal=v=>v?new Date(v).toISOString():null;
+const fdt=iso=>iso?new Date(iso).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+// calendar days, so «до подачи 1 дн.» means tomorrow whatever the hour
+const daysTo=iso=>{if(!iso)return 1e9;if(Date.parse(iso)<Date.now())return -1;return Math.round((Date.parse(ymd(new Date(iso)))-Date.parse(today()))/864e5)};
+const tCalc=t=>estTotals(t).t;
+const tReduce=(price,budget)=>budget&&price?Math.round((1-price/budget)*1000)/10:null;
+let tTab='board';
+
+function rTenders(){
+  if(!$('#v-tenders'))return;
+  const dirs=tDirs();$('#tn-add').hidden=!dirs.length||tTab!=='board';
+  document.querySelectorAll('#tn-tabs [data-tt]').forEach(b=>b.classList.toggle('on',b.dataset.tt===tTab));
+  $('#tt-board').hidden=tTab!=='board';$('#tt-sum').hidden=tTab!=='sum';
+  const fd=$('#f-tdir');fd.hidden=dirs.length<2;
+  if(fd.dataset.k!==dirs.join()){fd.innerHTML='<option value="">Все направления</option>'+dirs.map(d=>`<option value="${d}">${TDIR[d]}</option>`).join('');fd.dataset.k=dirs.join()}
+  const dir=fd.value,q=($('#q-tn').value||'').trim().toLowerCase();
+  const list=sorted('tenders').filter(t=>dirs.includes(t.direction)&&(!dir||t.direction===dir)&&(!q||[t.title,t.customer,t.number,platName(t)].join(' ').toLowerCase().includes(q)));
+  if(tTab==='board'){
+    list.sort((a,b)=>String(a.submitDeadline||'9').localeCompare(String(b.submitDeadline||'9')));
+    $('#tn-board').innerHTML=TST.map(([k,n])=>{const x=list.filter(t=>t.stage===k).filter(t=>TACTIVE.includes(k)||daysSince(t.resultDate||String(t.createdAt).slice(0,10))<=120);
+      return `<div class="col"><header><b>${n}</b><span>${x.length}${x.length?' · '+money(x.reduce((s,t)=>s+(+t.ourPrice||+t.budget||0),0)):''}</span></header>${x.map(tCard).join('')||'<div class="muted" style="font-size:14px">Пусто</div>'}</div>`}).join('');
+  }else rTSum(list);
+}
+function tCard(t){
+  const dl=daysTo(t.submitDeadline),red=tReduce(t.ourPrice,t.budget),need=(t.checklist||[]).filter(c=>!c.done).length;
+  return `<button type="button" class="ocard" data-tn="${esc(t.id)}"><span class="t">📋 ${esc(t.title)}</span>
+  <span class="m">${esc(platName(t))}${t.number?' · № '+esc(t.number):''}</span>${t.customer?`<span class="m">Заказчик: ${esc(t.customer)}</span>`:''}
+  ${t.budget||t.ourPrice?`<span class="m">${t.budget?'Бюджет: '+money(t.budget):''}${t.ourPrice?' · Наша: <b>'+money(t.ourPrice)+'</b>'+(red!==null?` (${red>0?'−':'+'}${Math.abs(red)}%)`:''):''}</span>`:''}
+  ${t.submitDeadline&&TACTIVE.slice(0,3).includes(t.stage)?`<span class="nx ${dl<=2?'late':'muted'}">⏰ подача до ${esc(fdt(t.submitDeadline))}${dl<0?' — срок прошёл':` — осталось ${dl} дн.`}${need?' · не готово док.: '+need:''}</span>`:''}
+  ${t.ownerId?`<span class="m">Ответственный: ${esc(mname(t.ownerId))}</span>`:''}
+  ${tDirs().length>1?`<span class="m"><span class="pill">${t.direction==='gov'?'Госзакуп / Самрук':'Стройкомпании'}</span></span>`:''}
+  ${t.nextStep&&TACTIVE.includes(t.stage)?`<span class="nx ${t.nextDate&&t.nextDate<today()?'late':'muted'}">→ ${esc(t.nextStep)}${t.nextDate?' · '+fdate(t.nextDate):''}</span>`:''}</button>`;
+}
+function editTender(id,tab='main'){
+  const t0=S.tenders.get(id),dirs=tDirs();
+  const fdir=$('#f-tdir').value;
+  const t={direction:fdir||dirs[0],stage:'found',platform:'',priceType:'retail',materials:[],works:[],checklist:[],docs:[],nextStep:'',ownerId:myMid(),...(t0?structuredClone(t0):{})};
+  if(!t0)t.checklist=TCHECK[t.direction].map(n=>({name:n,done:false}));
+  if(!t0&&t.direction==='gov')t.platform='goszakup';
+  const ed=dirs.includes(t.direction);
+  pLabels=prodIndex();
+  const staff=sorted('managers').filter(m=>['tender','montage'].includes(m.dept)||m.id===t.ownerId).sort((a,b)=>a.name.localeCompare(b.name,'ru'));
+  const usedPl=[...new Set(sorted('tenders').filter(x=>x.direction==='build').map(x=>x.platform).filter(Boolean))];
+  const tabs=[['main','Общее'],['est','Расчёт'],['docs','Документы'],['money','Обеспечение'],['res','Итоги']];
+  open(`<h2>${t0?'📋 '+esc(t.title):'Новый тендер'} ${t0?`<span class="pill">${TSN[t.stage]}</span>`:''}</h2>
+  <div class="dtabs" id="o-tabs">${tabs.map(([k,n])=>`<button type="button" data-otab="${k}" class="${k===tab?'on':''}">${n}</button>`).join('')}</div>
+  <div class="otp" data-op="main"><fieldset ${ed?'':'disabled'}><div class="f2">
+    <label>Направление<select id="tn-dir" ${t0?'disabled':''}>${dirs.map(d=>`<option value="${d}" ${d===t.direction?'selected':''}>${TDIR[d]}</option>`).join('')}</select></label>
+    ${field('tn-title','Предмет закупки',t.title,'text','required placeholder="Монтаж системы отопления, школа №12"')}
+    <label id="tn-pl-l">Площадка<span id="tn-pl-w"></span></label>
+    ${field('tn-num','Номер закупки / лота',t.number)}${field('tn-url','Ссылка на закупку',t.url,'url','placeholder="https://"')}
+    ${field('tn-cust','Заказчик',t.customer,'text','placeholder="ГУ «…», ТОО «…»"')}${field('tn-bin','БИН заказчика',t.customerBin)}${field('tn-addr','Место выполнения',t.address)}
+    ${field('tn-budget','Бюджет заказчика, '+cur,t.budget||'','number','min="0" step="any"')}
+    <label>Наша цена, ${cur}<span style="display:flex;gap:6px"><input id="tn-price" type="number" min="0" step="any" value="${esc(t.ourPrice||'')}"><button type="button" class="sm" id="tn-fromcalc" title="Взять итог из расчёта">из расчёта</button></span></label>
+    <div id="tn-cmp" class="note" style="align-self:end"></div>
+    ${field('tn-q','Вопросы заказчику до',toLocal(t.qDeadline),'datetime-local')}${field('tn-sub','Подача заявок до',toLocal(t.submitDeadline),'datetime-local')}${field('tn-open','Вскрытие / итоги',toLocal(t.openDate),'datetime-local')}
+    <label>Этап<select id="tn-stage">${TST.map(([k,n])=>`<option value="${k}" ${k===t.stage?'selected':''}>${n}</option>`).join('')}</select></label>
+    <label>Ответственный<select id="tn-owner"><option value="">— не назначен —</option>${staff.map(m=>`<option value="${esc(m.id)}" ${m.id===t.ownerId?'selected':''}>${esc(m.name)}</option>`).join('')}</select></label>
+    <label>Цены материалов в расчёте<select id="tn-pt">${Object.entries(PT).map(([k,n])=>`<option value="${k}" ${k===t.priceType?'selected':''}>${n}</option>`).join('')}</select></label>
+    <label style="grid-column:1/-1">Следующий шаг<input id="tn-next" value="${esc(t.nextStep||'')}" placeholder="Например: задать вопрос по ТЗ, получить гарантию в банке, подписать заявку ЭЦП"></label>
+    ${field('tn-ndate','Срок шага',t.nextDate||'','date')}
+  </div>
+  <label id="tn-terms-l">Условия компании-заказчика<textarea id="tn-terms" placeholder="Аванс, отсрочка платежа, гарантийный срок, требования к опыту, кто поставляет материалы">${esc(t.terms||'')}</textarea></label>
+  <label>Заметки<textarea id="tn-note">${esc(t.note||'')}</textarea></label></fieldset></div>
+  <div class="otp" data-op="est" hidden>${estEditor(t,ed,{tender:true})}</div>
+  <div class="otp" data-op="docs" hidden><h3 style="margin-top:0">Чек-лист заявки</h3><div id="tn-chk" class="docs"></div>
+    ${ed?'<div class="row" style="display:flex;gap:6px;margin-top:6px"><input id="tn-chk-n" placeholder="Добавить документ в чек-лист" style="flex:1"><button type="button" class="sm" id="tn-chk-add">Добавить</button></div>':''}
+    <h3>Файлы</h3>${t0?`${ed?'<label>Тендерная документация, наша заявка, протоколы<input type="file" id="tn-file" multiple></label>':''}<div class="docs" id="tn-files" style="margin-top:8px"></div>`:'<p class="muted">Сохраните тендер, чтобы прикреплять файлы.</p>'}</div>
+  <div class="otp" data-op="money" hidden><fieldset ${ed?'':'disabled'}><div class="f2">${field('tn-g','Обеспечение заявки, '+cur,t.guarantee||'','number','min="0" step="any"')}${field('tn-gp','Внесено',t.guaranteePaid||'','date')}${field('tn-gr','Возвращено',t.guaranteeReturned||'','date')}${field('tn-cg','Обеспечение договора, '+cur,t.contractGuarantee||'','number','min="0" step="any"')}</div></fieldset>
+    <p class="note">После итогов CRM напомнит, если обеспечение заявки не вернули в течение 30 дней.</p></div>
+  <div class="otp" data-op="res" hidden><fieldset ${ed?'':'disabled'}><div class="f2">${field('tn-rd','Дата итогов',t.resultDate||'','date')}${field('tn-win','Победитель',t.winner,'text','placeholder="Название компании"')}${field('tn-wp','Цена победителя, '+cur,t.winnerPrice||'','number','min="0" step="any"')}</div>
+    <label>Причина проигрыша / отказа<textarea id="tn-why" placeholder="Цена выше на 6%, не хватило опыта, не успели с гарантией">${esc(t.lostReason||'')}</textarea></label></fieldset>
+    <div id="tn-res-i" class="note"></div>
+    ${t.objectId?`<p>Передан в монтаж: <b>${esc(S.objects.get(t.objectId)?.title||'объект')}</b></p>`:t0&&ed?'<button type="button" class="sm pri" id="tn-toobj" style="margin-top:8px">Выиграли → создать объект монтажа</button>':''}</div>
+  ${ed?foot(!!t0&&tBoss(t.direction)):'<div class="dfoot"><button type="button" id="f-cancel">Закрыть</button></div>'}
+  <datalist id="o-pl">${[...pLabels.m.keys()].map(l=>`<option value="${esc(l)}">`).join('')}</datalist><datalist id="tn-pls">${usedPl.map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`,
+  ()=>{const nt=collectTender(t);if(!nt)return false;saveTender(nt)},
+  ()=>{if(confirm('Удалить тендер «'+t.title+'»?'))remove('tenders',t.id)});
+  dlg.classList.add('wide');
+  const show=k=>{frm.querySelectorAll('#o-tabs button').forEach(x=>x.classList.toggle('on',x.dataset.otab===k));frm.querySelectorAll('.otp').forEach(x=>x.hidden=x.dataset.op!==k)};
+  $('#o-tabs').onclick=e=>{const b=e.target.closest('[data-otab]');if(b)show(b.dataset.otab)};show(tab);
+  let calcT=tCalc(t);
+  const plW=()=>{const d=$('#tn-dir').value;$('#tn-pl-w').outerHTML=d==='gov'?`<select id="tn-pl-w">${Object.entries(GOVP).map(([k,n])=>`<option value="${k}" ${k===t.platform?'selected':''}>${n}</option>`).join('')}</select>`:`<input id="tn-pl-w" list="tn-pls" value="${esc(GOVP[t.platform]?'':t.platform||'')}" placeholder="Портал или почта компании" ${ed?'':'disabled'}>`;$('#tn-terms-l').hidden=d!=='build'};
+  plW();
+  $('#tn-dir').onchange=()=>{const d=$('#tn-dir').value;t.direction=d;t.platform=d==='gov'?'goszakup':'';if(!t0){t.checklist=TCHECK[d].map(n=>({name:n,done:false}));rChk()}plW()};
+  const cmp=()=>{const b=+$('#tn-budget').value||0,p=+$('#tn-price').value||0,r=tReduce(p,b);
+    $('#tn-cmp').innerHTML=[b&&p?`Снижение от бюджета: <b class="${r<0?'low':''}">${r>0?'−':'+'}${Math.abs(r)}%</b>${r<0?' (выше бюджета)':''}`:'',calcT?`Расчёт: ${money(calcT)}`:''].filter(Boolean).join('<br>')};
+  for(const i of['#tn-budget','#tn-price'])$(i).addEventListener('input',cmp);
+  $('#tn-fromcalc').onclick=()=>{if(!calcT){toast('Сначала заполните расчёт');return}$('#tn-price').value=Math.round(calcT);cmp()};
+  bindEst(t,ed,{price:p=>levelPrice(p,$('#tn-pt').value),onTotal:(tt,cost)=>{calcT=tt;cmp();const b=+$('#tn-budget').value||0;const el=$('#e-tot');if(b&&tt&&el&&!el.querySelector('.tn-b'))el.insertAdjacentHTML('beforeend',`<p class="note tn-b" style="text-align:right;margin:2px 0 0">Бюджет заказчика ${money(b)} · запас до бюджета ${money(b-tt)} (${tReduce(tt,b)}%)${canMargin()&&cost?` · при цене = бюджет маржа ${Math.round((b-cost)/b*100)}%`:''}</p>`)},
+    print:r=>printEstimate({...t,...r,title:val('tn-title')||t.title,customer:val('tn-cust'),address:val('tn-addr'),printTitle:'Расчёт цены к тендеру'+(val('tn-num')?' № '+val('tn-num'):''),clientId:'',estVersion:1,estStatus:'approved'})});
+  const rChk=()=>{$('#tn-chk').innerHTML=(t.checklist||[]).map((c,i)=>`<div class="d"><label style="display:flex;flex-direction:row;gap:8px;align-items:center;color:var(--ink);font-size:15px"><input type="checkbox" data-chk="${i}" ${c.done?'checked':''} ${ed?'':'disabled'} style="width:auto;min-height:0"> ${esc(c.name)}</label>${ed?`<button type="button" class="sm ghost" data-chkdel="${i}" aria-label="Убрать">✕</button>`:''}</div>`).join('')||'<div class="muted">Чек-лист пуст</div>';
+    const n=(t.checklist||[]).filter(c=>!c.done).length;frm.querySelector('[data-otab="docs"]').textContent='Документы'+(n?` (${n})`:'')};
+  rChk();
+  $('#tn-chk').onclick=e=>{const c=e.target.closest('[data-chk]');if(c){t.checklist[+c.dataset.chk].done=c.checked;rChk();return}const d=e.target.closest('[data-chkdel]');if(d){t.checklist.splice(+d.dataset.chkdel,1);rChk()}};
+  const ca=$('#tn-chk-add');if(ca){const go=()=>{const n=val('tn-chk-n');if(!n)return;t.checklist.push({name:n,done:false});$('#tn-chk-n').value='';rChk()};ca.onclick=go;$('#tn-chk-n').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();go()}})}
+  const rFiles=()=>{const box=$('#tn-files');if(!box)return;box.innerHTML=(t.docs||[]).map((d,i)=>`<div class="d"><span>📄 ${esc(d.name)} <span class="muted">${esc(d.at?fdate(d.at):'')}</span></span><span><button type="button" class="sm" data-tfo="${i}">Открыть</button>${tBoss(t.direction)?` <button type="button" class="sm ghost" data-tfd="${i}" aria-label="Удалить">✕</button>`:''}</span></div>`).join('')||'<div class="muted">Файлов пока нет</div>'};
+  rFiles();
+  const ff=$('#tn-file');if(ff)ff.onchange=async()=>{for(const file of ff.files){const path=await upload(`tenders/${t.id}/${Date.now()}-${safeName(file.name)}`,file);if(path)t.docs.push({name:file.name,path,at:today()})}
+    const {error}=await sb.from('tenders').update({docs:t.docs}).eq('id',t.id);if(error)fail('Не сохранилось',error);else{const x=S.tenders.get(t.id);if(x)x.docs=[...t.docs];toast('Файлы добавлены')}rFiles();ff.value=''};
+  const fb=$('#tn-files');if(fb)fb.onclick=async e=>{const o=e.target.closest('[data-tfo]');if(o){const u=await fileUrl(t.docs[+o.dataset.tfo].path);if(u)popup(u,'_blank');return}
+    const d=e.target.closest('[data-tfd]');if(d){const doc=t.docs[+d.dataset.tfd];if(!confirm('Удалить «'+doc.name+'»?'))return;await sb.storage.from('crm-files').remove([doc.path]);t.docs=t.docs.filter(x=>x!==doc);await sb.from('tenders').update({docs:t.docs}).eq('id',t.id);const x=S.tenders.get(t.id);if(x)x.docs=[...t.docs];rFiles()}};
+  const ri=()=>{const wp=+$('#tn-wp').value||0,our=+$('#tn-price').value||+t.ourPrice||0;$('#tn-res-i').innerHTML=wp&&our?`Наша цена ${money(our)}, у победителя ${money(wp)}: ${our>wp?'мы дороже на '+Math.round((our/wp-1)*1000)/10+'%':'мы дешевле на '+Math.round((1-our/wp)*1000)/10+'%'}`+(t.budget?` · победитель снизил от бюджета на ${tReduce(wp,t.budget)}%`:''):''};
+  $('#tn-wp').addEventListener('input',ri);ri();
+  const tb=$('#tn-toobj');if(tb)tb.onclick=async()=>{const nt=collectTender(t);if(!nt)return;
+    if(!nt.materials.length&&!nt.works.length&&!confirm('Расчёт пустой. Всё равно создать объект?'))return;
+    const o={id:uid(),title:nt.title,clientId:'',address:nt.address,stage:'contract',foremanId:'',crewId:'',startDate:'',endDate:'',nextStep:'Заключить договор и назначить прораба',nextDate:addDays(2),
+      note:`Из тендера: ${platName(nt)}${nt.number?' № '+nt.number:''}. Заказчик: ${nt.customer||''}${nt.customerBin?', БИН '+nt.customerBin:''}. Цена договора: ${money(nt.ourPrice)}.${nt.terms?'\nУсловия: '+nt.terms:''}`,
+      materials:nt.materials,works:nt.works,estStatus:'draft',paid:0,docs:[]};
+    const r=await sb.from('objects').insert(toRow('objects',o)).select().maybeSingle();
+    if(r.error||!r.data){fail('Объект не создался',r.error||'нет прав');return}
+    S.objects.set(o.id,fromRow('objects',r.data));nt.objectId=o.id;nt.stage='won';dlg.close();await saveTender(nt);
+    toast('Объект «'+o.title+'» создан в разделе «Монтаж», расчёт перенесён в смету. Выберите заказчика в карточке объекта.')};
+  cmp();
+}
+function collectTender(t){
+  const title=val('tn-title');if(!title){toast('Укажите предмет закупки');frm.querySelector('[data-otab="main"]').click();$('#tn-title').focus();return null}
+  const r=readEst();if(!r)return null;
+  const d=$('#tn-dir').value,stage=$('#tn-stage').value;
+  const nt={...t,direction:d,title,platform:$('#tn-pl-w').value.trim(),number:val('tn-num'),url:val('tn-url'),customer:val('tn-cust'),customerBin:val('tn-bin'),address:val('tn-addr'),
+    budget:+$('#tn-budget').value||0,ourPrice:+$('#tn-price').value||0,qDeadline:fromLocal($('#tn-q').value),submitDeadline:fromLocal($('#tn-sub').value),openDate:fromLocal($('#tn-open').value),
+    stage,ownerId:$('#tn-owner').value,priceType:$('#tn-pt').value,nextStep:val('tn-next'),nextDate:$('#tn-ndate').value,terms:d==='build'?val('tn-terms'):'',note:val('tn-note'),
+    materials:r.materials,works:r.works,guarantee:+$('#tn-g').value||0,guaranteePaid:$('#tn-gp').value||null,guaranteeReturned:$('#tn-gr').value||null,contractGuarantee:+$('#tn-cg').value||0,
+    resultDate:$('#tn-rd').value,winner:val('tn-win'),winnerPrice:+$('#tn-wp').value||0,lostReason:val('tn-why'),id:t.id||uid()};
+  if(['lost','declined'].includes(stage)&&!nt.lostReason)toast('Совет: укажите причину во вкладке «Итоги» — по ним видно, как выигрывать чаще');
+  if(['won','lost'].includes(stage)&&!nt.resultDate)nt.resultDate=today();
+  return nt;
+}
+async function saveTender(nt){
+  S.tenders.set(nt.id,nt);render();
+  const {data,error}=await sb.from('tenders').upsert(toRow('tenders',nt)).select().maybeSingle();
+  if(error||!data){fail('Не сохранилось',error||'нет прав');refetch('tenders',nt.id);return}
+  S.tenders.set(nt.id,fromRow('tenders',data));render();toast('Тендер сохранён');
+}
+function rTSum(list){
+  if(!list.length){$('#tn-sum').innerHTML='<div class="empty">Тендеров пока нет</div>';return}
+  const by=d=>{const x=d?list.filter(t=>t.direction===d):list,won=x.filter(t=>t.stage==='won'),lost=x.filter(t=>t.stage==='lost'),done=won.length+lost.length,sub=x.filter(t=>['submitted','results','won','lost'].includes(t.stage));
+    const reds=won.map(t=>tReduce(t.ourPrice,t.budget)).filter(v=>v!==null);
+    return{n:x.length,act:x.filter(t=>TACTIVE.includes(t.stage)).length,sub:sub.length,won:won.length,rate:done?Math.round(won.length/done*100):null,wonSum:won.reduce((s,t)=>s+(+t.ourPrice||0),0),red:reds.length?Math.round(reds.reduce((a,b)=>a+b,0)/reds.length*10)/10:null,
+      g:x.filter(t=>+t.guarantee&&t.guaranteePaid&&!t.guaranteeReturned).reduce((s,t)=>s+(+t.guarantee||0),0)}};
+  const dirs=[...new Set(list.map(t=>t.direction))],A=by('');
+  const why=list.filter(t=>t.stage==='lost'&&t.lostReason).slice(0,12);
+  $('#tn-sum').innerHTML=`<div class="kpis"><div class="kpi"><span>В работе</span><b>${A.act}</b></div><div class="kpi"><span>Подано</span><b>${A.sub}</b></div><div class="kpi"><span>Выиграно</span><b>${A.won}${A.rate!==null?' · '+A.rate+'%':''}</b></div><div class="kpi"><span>Сумма выигранных</span><b>${money(A.wonSum)}</b></div><div class="kpi${A.g?' hot':''}"><span>Обеспечение не возвращено</span><b>${money(A.g)}</b></div></div>
+  ${dirs.length>1?`<table><thead><tr><th>Направление</th><th class="n">Всего</th><th class="n">В работе</th><th class="n">Подано</th><th class="n">Выиграно</th><th class="n">% побед</th><th class="n">Сумма выигранных</th><th class="n">Среднее снижение в выигранных</th></tr></thead><tbody>${dirs.map(d=>{const x=by(d);return `<tr><td>${TDIR[d]}</td><td class="n">${x.n}</td><td class="n">${x.act}</td><td class="n">${x.sub}</td><td class="n">${x.won}</td><td class="n">${x.rate??'—'}${x.rate!==null?'%':''}</td><td class="n">${money(x.wonSum)}</td><td class="n">${x.red!==null?x.red+'%':'—'}</td></tr>`}).join('')}</tbody></table>`:`<p class="muted">Среднее снижение цены в выигранных тендерах: <b>${A.red!==null?A.red+'%':'—'}</b></p>`}
+  ${why.length?`<div class="panel" style="margin-top:18px"><h3 style="margin-top:0">Почему проигрываем</h3><ul style="margin:0;padding-left:18px">${why.map(t=>`<li><b>${esc(t.title)}</b>: ${esc(t.lostReason)}${t.winnerPrice&&t.ourPrice?` <span class="muted">(мы ${money(t.ourPrice)}, победитель ${money(t.winnerPrice)})</span>`:''}</li>`).join('')}</ul></div>`:''}`;
+}
+function tHints(){
+  const out=[],H=(p,lb,tx,o={})=>out.push({p,lb,tx,...o}),T=today(),dirs=tDirs();
+  for(const t of sorted('tenders').filter(t=>dirs.includes(t.direction))){
+    const who=`📋 <b>${esc(t.title)}</b>`,need=(t.checklist||[]).filter(c=>!c.done).length,dl=daysTo(t.submitDeadline);
+    if(['found','study','prepare'].includes(t.stage)&&t.submitDeadline){
+      if(dl<0)H(1,'Срок прошёл',`${who}: подача была до ${fdt(t.submitDeadline)} — заявка подана? Отметьте этап`,{tn:t.id,k:'late'});
+      else if(dl<=3)H(1,'Подача',`${who}: до подачи ${dl} дн. (${fdt(t.submitDeadline)})${need?`, не готово документов: ${need}`:', документы готовы'}`,{tn:t.id,k:'deadline'});}
+    if(TACTIVE.slice(0,3).includes(t.stage)&&t.qDeadline&&daysTo(t.qDeadline)>=0&&daysTo(t.qDeadline)<=1)H(2,'Вопросы',`${who}: вопросы заказчику принимаются до ${fdt(t.qDeadline)}`,{tn:t.id,k:'deadline'});
+    if(TACTIVE.includes(t.stage)){
+      if(t.nextDate&&t.nextDate<T)H(1,'Просрочено',`${who}: «${esc(t.nextStep||'шаг')}» — срок был ${fdate(t.nextDate)}`,{tn:t.id,k:'late'});
+      else if(t.nextDate===T)H(2,'Сегодня',`${who}: ${esc(t.nextStep||'запланирован шаг')}`,{tn:t.id,k:'today'});
+      if(!t.ownerId)H(3,'Ответственный',`${who}: не назначен ответственный`,{tn:t.id});}
+    if(['submitted','results'].includes(t.stage)&&t.openDate&&daysTo(t.openDate)<-3)H(2,'Итоги',`${who}: вскрытие было ${fdt(t.openDate)} — узнайте итоги и внесите результат`,{tn:t.id});
+    if(+t.guarantee&&t.guaranteePaid&&!t.guaranteeReturned&&['lost','declined'].includes(t.stage)&&daysSince(t.resultDate||t.guaranteePaid)>=30)H(1,'Обеспечение',`${who}: обеспечение ${money(t.guarantee)} не вернули ${daysSince(t.resultDate||t.guaranteePaid)} дн.`,{tn:t.id,k:'money'});
+    if(t.stage==='won'&&!t.objectId&&t.direction==='build')H(2,'В монтаж',`${who}: тендер выигран — создайте объект монтажа`,{tn:t.id});
+  }
+  return out.sort((a,b)=>a.p-b.p);
+}
+const tHintRow=h=>`<div class="hint p${h.p}"><span class="lb">${h.lb}</span><span class="tx">${h.tx}</span><button class="sm" data-tn="${esc(h.tn)}">Открыть</button></div>`;
+function rTodayTender(){
+  $('#t-mgr').hidden=true;$('#t-rop-p').hidden=true;
+  $('#t-h').textContent='Мой день — тендеры'+(myMid()?' · '+mname(myMid()):'');
+  const hs=tHints(),cnt=k=>hs.filter(h=>h.k===k).length,act=sorted('tenders').filter(t=>tDirs().includes(t.direction)&&TACTIVE.includes(t.stage)).length;
+  $('#t-sum').innerHTML=[['Тендеров в работе',act],['Скоро подача',cnt('deadline'),true],['Просрочено',cnt('late'),true],['Сегодня',cnt('today')],['Обеспечение',cnt('money'),true]].map(([l,v,hot])=>`<div class="kpi${hot&&v?' hot':''}"><span>${l}</span><b>${v}</b></div>`).join('');
+  $('#t-list').innerHTML=hs.length?hs.map(tHintRow).join(''):'<div class="muted">Срочных задач по тендерам нет.</div>';
+}
+$('#tn-tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tt]');if(b){tTab=b.dataset.tt;rTenders()}});
+$('#tn-add').onclick=()=>editTender('');
+$('#q-tn').addEventListener('input',rTenders);$('#f-tdir').addEventListener('change',rTenders);
+document.addEventListener('click',e=>{if(e.target.closest('#dlg'))return;const b=e.target.closest('[data-tn]');if(b)editTender(b.dataset.tn)});
 
 /* ---------- active assistant: next steps, contact log, daily hints ---------- */
 const KIND=[['call','Звонок'],['meet','Встреча'],['msg','Сообщение'],['note','Заметка']],KN=Object.fromEntries(KIND);
@@ -1558,6 +1764,7 @@ function hints(mid){
 const hintText=h=>h.tx.replace(/<[^>]+>/g,'').replace(/&laquo;|&raquo;/g,'"').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>');
 function rToday(){
   if(!$('#v-today'))return;
+  if(TROLES.includes(ROLE)){rTodayTender();return}
   if(MROLES.includes(ROLE)){rTodayMontage();return}
   const boss=ROLE==='admin'||ROLE==='head',sel=$('#t-mgr'),staff=sorted('managers').filter(m=>['sales','head'].includes(m.dept));
   const cur0=sel.value;sel.hidden=!boss;
@@ -1570,7 +1777,7 @@ function rToday(){
     .map(([l,v,hot])=>`<div class="kpi${hot&&v?' hot':''}"><span>${l}</span><b>${v}</b></div>`).join('');
   const note=!boss&&!mid?'<p class="note">Ваша почта не привязана к сотруднику — показаны все сделки. Попросите РОП указать вашу почту в разделе «Сотрудники».</p>':'';
   $('#t-list').innerHTML=note+(hs.length?hs.slice(0,120).map(h=>`<div class="hint p${h.p}"><span class="lb">${h.lb}</span><span class="tx">${h.tx}${boss&&!mid&&h.mgr?` <span class="muted">· ${esc(mname(h.mgr))}</span>`:''}</span>${h.d?`<button class="sm" data-od="${esc(h.d)}">Открыть</button>`:h.c?`<button class="sm" data-c="${esc(h.c)}">Открыть</button>`:'<span></span>'}</div>`).join(''):'<div class="muted">Всё сделано — срочных задач нет. Можно позвонить постоянным клиентам.</div>');
-  if(boss&&!mid){const mh=mHints();if(mh.length)$('#t-list').insertAdjacentHTML('beforeend','<h3 style="margin:14px 0 2px">Монтаж</h3>'+mh.map(hintRow).join(''))}
+  if(boss&&!mid){const mh=mHints();if(mh.length)$('#t-list').insertAdjacentHTML('beforeend','<h3 style="margin:14px 0 2px">Монтаж</h3>'+mh.map(hintRow).join(''));const th=ROLE==='admin'?tHints():[];if(th.length)$('#t-list').insertAdjacentHTML('beforeend','<h3 style="margin:14px 0 2px">Тендеры</h3>'+th.map(tHintRow).join(''))}
   $('#t-rop-p').hidden=!boss||!!mid;
   if(boss&&!mid){const all=hints('');
     const row=m=>{const x=all.filter(h=>h.mgr===m.id),c=k=>x.filter(h=>h.k===k).length,open=sorted('deals').filter(d=>d.managerId===m.id&&OPEN.includes(d.stage));
@@ -1585,7 +1792,7 @@ async function aiCall(body){
 }
 $('#t-plan').onclick=async()=>{const b=$('#t-plan'),out=$('#t-plan-out'),boss=ROLE==='admin'||ROLE==='head',mid=boss?$('#t-mgr').value:myMid();
   b.disabled=true;b.textContent='Составляю план…';out.hidden=false;out.textContent='ИИ читает сделки, клиентов и журнал контактов…';
-  const hs=MROLES.includes(ROLE)?mHints():hints(mid);
+  const hs=TROLES.includes(ROLE)?tHints():MROLES.includes(ROLE)?[...mHints(),...tHints()]:hints(mid);
   try{out.innerHTML=md(await aiCall({mode:'day_plan',managerId:mid,hints:hs.slice(0,60).map(h=>h.lb+': '+hintText(h))}))}catch(e){out.textContent=e.message}
   b.disabled=false;b.textContent='Обновить план'};
 

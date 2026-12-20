@@ -22,7 +22,9 @@ async function sb(path, token, init = {}) {
 const PT = { retail: 'розница', opt: 'опт', dealer: 'дилер' };
 const OPS = { to_pick: 'передан на склад', picking: 'в сборке', shortage: 'недостача на складе', picked: 'собран', ready: 'готов к отгрузке', shipped: 'отгружен', delivered: 'доставлен' };
 const KIND = { call: 'звонок', meet: 'встреча', msg: 'сообщение', note: 'заметка' };
-const RN = { admin: 'администратор', head: 'руководитель отдела продаж', manager: 'менеджер по продажам', warehouse: 'заведующий складом', loader: 'грузчик', logistics: 'логист', mhead: 'руководитель монтажа', estimator: 'сметчик', foreman: 'прораб' };
+const RN = { admin: 'администратор', head: 'руководитель отдела продаж', manager: 'менеджер по продажам', warehouse: 'заведующий складом', loader: 'грузчик', logistics: 'логист', mhead: 'руководитель монтажа', estimator: 'сметчик', foreman: 'прораб', tender_head: 'руководитель тендерного направления (госзакуп, Самрук-Казына)', tender: 'тендерный специалист' };
+const TST = { found: 'найден', study: 'изучаем', prepare: 'готовим заявку', submitted: 'подана', results: 'итоги', won: 'выиграли', lost: 'проиграли', declined: 'отказались' };
+const TROLES = ['admin', 'tender_head', 'tender', 'mhead', 'estimator'];
 const OST = { lead: 'заявка', measure: 'замер', estimate: 'смета', contract: 'договор', work: 'в работе', done: 'сдан', closed: 'закрыт' };
 const MONT = ['admin', 'head', 'mhead', 'estimator', 'foreman'];
 
@@ -46,9 +48,14 @@ const GUIDE = {
   mhead: `Правила руководителя монтажа: утверждай сметы, следи в «Сводке» за долгами заказчиков, перерасходом и маржой (ниже 15% — плохо). Отмечай подписанные и оплаченные акты, вноси суммы, полученные от заказчика. Объекты без движения и без прораба — первыми.`,
   estimator: `Правила сметчика: на этапах «Замер» и «Смета» составь смету: материалы из каталога с учётом кратности и связанных фитингов, работы из прайса работ. Проверяй маржу. Держи прайс работ в актуальном виде (можно загрузить из Excel). После составления передай смету на утверждение руководителю монтажа.`,
   foreman: `Правила прораба: у каждого объекта должен быть следующий шаг с датой. Заказывай материалы из сметы заранее (за 1–2 дня). Каждый день отмечай выполненные работы с объёмом и бригадой. Раз в 1–2 недели формируй акт и отправляй заказчику. При перерасходе материалов сообщи сметчику.`,
+  tenders: `Раздел «Тендеры»: два направления. «Госзакуп и Самрук-Казына» (goszakup.gov.kz, zakup.sk.kz) ведёт тендерный отдел (руководитель — Дана). «Строительные компании» — тендеры на монтаж у строительных компаний, у каждой своя площадка и условия; ведёт руководитель монтажа. Тендерный специалист помогает в обоих.
+Этапы: Найден → Изучаем → Готовим заявку → Подана → Итоги → Выиграли / Проиграли / Отказались. В карточке: площадка, номер, ссылка, заказчик, БИН, бюджет заказчика, наша цена и снижение в %, сроки (вопросы, подача, вскрытие), расчёт (материалы из каталога и работы из прайса работ, маржа), чек-лист документов, файлы, обеспечение заявки и договора, итоги (победитель, его цена, причина проигрыша).
+Выигранный тендер кнопкой «Выиграли → создать объект монтажа» становится объектом со сметой из расчёта. Сама CRM тендеры с площадок не скачивает — номер, ссылку и документы вносят вручную. Не давай юридических гарантий о требованиях площадок: советуй сверяться с тендерной документацией.`,
+  tender_head: `Правила руководителя тендерного направления: каждое утро смотри «Мой день» — сроки подачи на 3 дня вперёд и неготовые документы. Распределяй тендеры по ответственным, следи за возвратом обеспечения. После итогов всегда записывай победителя, его цену и причину проигрыша — по ним видно, на сколько снижать цену.`,
+  tender: `Правила тендерного специалиста: у каждого тендера — следующий шаг с датой и ответственный. Чек-лист документов закрывай заранее, не в последний день. Вопросы заказчику задавай до срока вопросов. Расчёт цены делай во вкладке «Расчёт», снижение от бюджета сверяй с маржой.`,
   logistics: `Правила логиста: раздел «Доставка» — Готово к отгрузке, В пути, Доставлено. Перед выездом укажи машину и водителя, жми «Отгружено»; после передачи клиенту — «Доставлено». Адрес и телефон клиента в карточке заказа.`,
 };
-const guideFor = role => GUIDE.common + '\n' + (MONT.includes(role) ? GUIDE.montage + '\n' : '') + (GUIDE[role] || '') + (role === 'admin' || role === 'head' ? '\n' + GUIDE.manager : '');
+const guideFor = role => GUIDE.common + '\n' + (MONT.includes(role) ? GUIDE.montage + '\n' : '') + (TROLES.includes(role) ? GUIDE.tenders + '\n' : '') + (GUIDE[role] || '') + (role === 'admin' || role === 'head' ? '\n' + GUIDE.manager : '');
 
 const ymd = d => new Date(d).toISOString().slice(0, 10);
 
@@ -88,6 +95,17 @@ function context(d, currency, opt = {}) {
     if (d.works?.length) {
       lines.push('\n# Прайс работ (работа | ед. | цена для заказчика' + (opt.rates ? ' | ставка бригаде' : '') + ')');
       for (const x of d.works) lines.push(`- ${x.name} | ${x.unit} | ${+x.price}${opt.rates ? ' | ' + (+x.rate) : ''}`);
+    }
+  }
+  if (d.tenders?.length) {
+    const wk = Object.fromEntries((d.works || []).map(w => [w.id, w]));
+    lines.push('\n# Тендеры (направление | предмет | площадка | номер | заказчик | этап | ответственный | бюджет | наша цена | подача до | вопросы до | вскрытие | не готово документов | обеспечение | следующий шаг | итоги)');
+    for (const t of d.tenders) {
+      const need = (t.checklist || []).filter(c => !c.done).map(c => c.name);
+      lines.push(`- ${t.direction === 'gov' ? 'госзакуп/Самрук' : 'стройкомпании'} | ${t.title} | ${t.platform || ''} | ${t.number || ''} | ${t.customer || ''} | ${TST[t.stage] || t.stage} | ${mgr[t.owner_id] || 'не назначен'} | ${+t.budget} | ${+t.our_price} | ${t.submit_deadline || ''} | ${t.q_deadline || ''} | ${t.open_date || ''} | ${need.length ? need.join(', ').slice(0, 300) : 'всё готово'} | ${+t.guarantee ? t.guarantee + (t.guarantee_returned ? ' возвращено' : t.guarantee_paid ? ' внесено ' + t.guarantee_paid : '') : ''} | ${t.next_step ? t.next_step.slice(0, 150) + (t.next_date ? ' до ' + t.next_date : '') : 'НЕТ'} | ${t.winner ? 'победитель ' + t.winner + ' ' + (+t.winner_price) : ''}${t.lost_reason ? ' причина: ' + t.lost_reason.slice(0, 200) : ''}`);
+      const est = [...(t.materials || []).map(i => `${prod[i.pid] || 'товар'} ×${i.qty} по ${i.price}`), ...(t.works || []).map(i => `${wk[i.wid]?.name || 'работа'} ×${i.qty} по ${i.price}`)].join('; ');
+      if (est) lines.push(`  расчёт: ${est.slice(0, 1200)}`);
+      if (t.terms) lines.push(`  условия заказчика: ${t.terms.slice(0, 400)}`);
     }
   }
   if (d.activities?.length) {
@@ -165,11 +183,14 @@ async function loadData(token) {
     sb('/rest/v1/acts?select=object_id,no,status,total,created_at&limit=500', token).catch(() => []),
     sb('/rest/v1/work_logs?select=object_id,wid,qty,date&limit=3000', token).catch(() => []),
   ]) : [[], [], [], [], []];
+  // tenders are read with the user's token, so each one sees only their own direction
+  const tenders = TROLES.includes(role) ? await sb('/rest/v1/tenders?select=*&order=created_at.desc&limit=300', token).catch(() => []) : [];
+  const tw = !site && tenders.length ? await sb('/rest/v1/works?select=id,name,unit,price,rate&limit=500', token).catch(() => []) : [];
   // warehouse roles cannot read purchase prices: keep them out of the assistant too
-  const seesCost = ['admin', 'head', 'manager', 'mhead', 'estimator'].includes(role);
+  const seesCost = ['admin', 'head', 'manager', 'mhead', 'estimator', 'tender_head', 'tender'].includes(role);
   const cost = Object.fromEntries((costs || []).map(c => [c.product_id, +c.cost]));
   for (const p of products) p.cost = seesCost ? (cost[p.id] || Math.round((+p.price_dealer || 0) * 85) / 100) : '—';
-  return { role, data: { managers, products, clients, deals, activities, objects, works, crews, acts, work_logs } };
+  return { role, data: { managers, products, clients, deals, activities, objects, works: site ? works : tw, crews, acts, work_logs, tenders } };
 }
 
 const BASE = `Ты помощник сотрудников в CRM оптовой торговли сантехникой и монтажа инженерных систем. Отвечай по-русски, коротко и по делу.
@@ -202,8 +223,21 @@ export default async function handler(req, res) {
   const who = `Сейчас с тобой говорит: ${meStaff ? meStaff.name : userEmail || 'сотрудник'}, роль — ${RN[role] || role}.`;
 
   let messages, maxTokens = 1500;
-  const rates = MONT.includes(role);
-  if (body?.mode === 'day_plan' && ['mhead', 'estimator', 'foreman'].includes(role)) {
+  const rates = MONT.includes(role) || role === 'tender' || role === 'tender_head';
+  if (body?.mode === 'day_plan' && ['tender_head', 'tender'].includes(role)) {
+    data.deals = []; data.clients = []; data.activities = [];
+    const hints = (Array.isArray(body.hints) ? body.hints : []).slice(0, 60).map(h => '- ' + String(h).slice(0, 300)).join('\n');
+    const system = `${BASE}\n${who}\n${guideFor(role)}\n\n=== ДАННЫЕ CRM ===\n${context(data, currency, { noProducts: true, rates })}`;
+    messages = [{ role: 'system', content: system }, { role: 'user', content:
+`Составь план на сегодня по тендерам для роли «${RN[role]}».
+Сигналы, которые CRM нашла автоматически:
+${hints || '- нет'}
+
+Формат: не больше 10 пунктов по важности (сначала ближайшие сроки подачи и неготовые документы, сроки вопросов, потом просроченные шаги, итоги и возврат обеспечения).
+Для каждого пункта: **тендер** — что сделать сегодня и зачем (одна строка).
+В конце одной строкой: что отметить в CRM.` }];
+    maxTokens = 1800;
+  } else if (body?.mode === 'day_plan' && ['mhead', 'estimator', 'foreman'].includes(role)) {
     // montage staff: a foreman gets only own objects
     if (role === 'foreman' && meStaff) data.objects = data.objects.filter(o => o.foreman_id === meStaff.id);
     const ids = new Set(data.objects.map(o => o.id)), cl = new Set(data.objects.map(o => o.client_id));
