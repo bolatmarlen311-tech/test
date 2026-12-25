@@ -144,6 +144,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0;display:grid;gap:12px}
 .note{font-size:13px;color:var(--mute);margin-top:10px}
 dialog.wide{width:min(1040px,calc(100vw - 24px))}
 .prog{display:block;height:6px;background:color-mix(in srgb,var(--slate) 18%,transparent);border-radius:3px;overflow:hidden}.prog i{display:block;height:100%;background:var(--slate)}
+.ocr{border:1px dashed var(--line,#ccc);border-radius:10px;padding:10px;margin:0 0 10px}table.ocrt{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}table.ocrt td,table.ocrt th{border-bottom:1px solid #e3e7ea;padding:5px 6px;text-align:left;vertical-align:top}table.ocrt select{width:100%;min-width:220px}table.ocrt tr.chk{background:#fff8e1}table.ocrt tr.miss{background:#fdecea}
 table.ved tr.ovr td{background:color-mix(in srgb,var(--red) 10%,transparent)}table.ved tr.okr td{background:color-mix(in srgb,#2e8b57 10%,transparent)}
 #m-tabs button{font-size:16px}
 @media(max-width:600px){.item{grid-template-columns:minmax(0,1fr) 64px 92px 44px}.kpi+.kpi{border-left:0;padding-left:0;border-top:1px solid var(--rule)}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
@@ -756,7 +757,10 @@ function editDeal(id,stage){
   <label>Получение<select id="d-delivery" ${dis}><option value="delivery" ${d.delivery!=='pickup'?'selected':''}>Доставка</option><option value="pickup" ${d.delivery==='pickup'?'selected':''}>Самовывоз со склада</option></select></label>
   ${field('d-ddate','Дата доставки / выдачи',d.deliveryDate||'','date',dis)}
   <label id="d-addr-l">Адрес доставки<input id="d-addr" value="${esc(d.address||'')}" placeholder="${esc(cl?.address||'адрес из карточки клиента')}" ${dis}></label></div>
-  <div><div class="bar" style="margin:0 0 8px"><h3 style="flex:1">Позиции</h3>${ro?'':'<button type="button" class="sm" id="d-fit">+ Фитинги к товарам</button><button type="button" class="sm" id="d-add">+ Позиция</button>'}</div><div class="items" id="d-items">${(d.items.length?d.items:[{}]).map(itemRow).join('')}</div>${prods.length?'':'<p class="note">Сначала добавьте товары в разделе «Товары и склад».</p>'}</div>
+  <div><div class="bar" style="margin:0 0 8px"><h3 style="flex:1">Позиции</h3>${ro?'':'<button type="button" class="sm" id="d-ocr">📷 Заявка с фото</button><button type="button" class="sm" id="d-fit">+ Фитинги к товарам</button><button type="button" class="sm" id="d-add">+ Позиция</button>'}</div>${ro?'':`<div id="d-ocr-box" class="ocr" hidden><p class="muted" style="margin:0 0 6px">Сфотографируйте заявку (от руки, бланк, скриншот WhatsApp) или вставьте текст — ИИ прочитает позиции и подберёт товары из каталога. Проверьте результат перед добавлением.</p>
+  <div class="bar" style="margin:0 0 6px"><label class="sm" style="flex-direction:row;align-items:center;gap:6px">Фото<input id="d-ocr-f" type="file" accept="image/*" multiple style="width:auto"></label><span id="d-ocr-n" class="muted"></span></div>
+  <textarea id="d-ocr-t" placeholder="…или вставьте текст заявки: «Труба 20 сшивка 200 м, тройник пресс 20 — 15 шт»" style="min-height:60px"></textarea>
+  <div class="bar" style="margin:6px 0 0"><button type="button" class="pri sm" id="d-ocr-go">Распознать</button><span id="d-ocr-s" class="muted"></span></div><div id="d-ocr-out"></div></div>`}<div class="items" id="d-items">${(d.items.length?d.items:[{}]).map(itemRow).join('')}</div>${prods.length?'':'<p class="note">Сначала добавьте товары в разделе «Товары и склад».</p>'}</div>
   <div class="tot" id="d-tot"></div>
   ${isSales()&&!['shipped','lost'].includes(d.stage)||d.nextStep?`<div class="f2"><label style="grid-column:span 2">Следующий шаг<input id="d-next" value="${esc(d.nextStep||'')}" placeholder="Например: перезвонить, согласовать КП, напомнить об оплате" ${isSales()?'':'disabled'}></label>
   <label>Когда<input id="d-ndate" type="date" value="${esc(d.nextDate||'')}" ${isSales()?'':'disabled'}>${isSales()?`<span class="quick">${[['Сегодня',0],['Завтра',1],['+3 дня',3],['Неделя',7]].map(([l,n])=>`<button type="button" class="ghost sm" data-nd="${n}">${l}</button>`).join('')}</span>`:''}</label></div>`:''}
@@ -838,7 +842,57 @@ function editDeal(id,stage){
     if(!add.length){toast('У выбранных товаров нет связанных фитингов (их добавляют в карточке товара)');return}
     for(const rp of add)box.insertAdjacentHTML('beforeend',itemRow({pid:rp.id,qty:+rp.multiple||1,price:clientPrice(rp,$('#d-client').value)}));
     recalc();toast('Добавлено фитингов: '+add.length+' — проверьте количество')};
+  if($('#d-ocr'))bindOcr({box,itemRow,recalc});
   recalc();
+}
+// a photo is shrunk in the browser: sharp enough to read handwriting, small enough to send
+function shrink(file,max=1600){return new Promise((ok,no)=>{const im=new Image(),u=URL.createObjectURL(file);
+  im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+    c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',0.85))};
+  im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('Не удалось открыть фото '+file.name))};im.src=u})}
+function bindOcr({box,itemRow,recalc}){
+  const pane=$('#d-ocr-box');let imgs=[];
+  $('#d-ocr').onclick=()=>{pane.hidden=!pane.hidden};
+  $('#d-ocr-f').onchange=async e=>{imgs=[];const fs=[...e.target.files].slice(0,4);
+    try{for(const f of fs)imgs.push(await shrink(f))}catch(err){toast(err.message)}
+    $('#d-ocr-n').textContent=imgs.length?`выбрано фото: ${imgs.length}`+(e.target.files.length>4?' (не больше 4)':''):''};
+  const label=p=>p?`${p.name}${p.size&&!p.name.includes(p.size)?' · '+p.size:''} (своб. ${num(free(p))})`:'';
+  $('#d-ocr-go').onclick=async()=>{const text=$('#d-ocr-t').value.trim();if(!imgs.length&&!text){toast('Выберите фото или вставьте текст заявки');return}
+    const b=$('#d-ocr-go'),st=$('#d-ocr-s'),out=$('#d-ocr-out');b.disabled=true;st.textContent='ИИ читает заявку… (10–40 секунд)';out.innerHTML='';
+    let j;
+    try{const {data:{session}}=await sb.auth.getSession();
+      const r=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(session?.access_token||'')},body:JSON.stringify({mode:'read_order',images:imgs,text})});
+      j=await r.json().catch(()=>({}));if(!r.ok){st.textContent='';toast(j.error||'ИИ не ответил ('+r.status+')');b.disabled=false;return}}
+    catch(e){st.textContent='';toast('Нет связи с сервером');b.disabled=false;return}
+    b.disabled=false;b.textContent='Распознать заново';
+    const L=j.lines||[];if(!L.length){st.textContent='Позиций не найдено';return}
+    const ok=L.filter(l=>l.pid).length;st.textContent=`Прочитано строк: ${L.length}, найдено в каталоге: ${ok}`;
+    out.innerHTML=`${j.unreadable?`<p class="warn" style="margin:6px 0">Неразборчиво: ${esc(j.unreadable)}</p>`:''}
+    ${j.client||j.note?`<p class="muted" style="margin:6px 0">${j.client?'Клиент в заявке: <b>'+esc(j.client)+'</b>'+(j.clientId?' — найден в CRM':' — в CRM не найден')+'. ':''}${j.note?'Примечание: '+esc(j.note):''}</p>`:''}
+    <table class="ocrt"><thead><tr><th></th><th>В заявке</th><th>Товар из каталога</th><th class="n">Кол-во</th></tr></thead><tbody>${L.map((l,i)=>`<tr class="${l.pid?(l.sure?'':'chk'):'miss'}" data-oi="${i}">
+      <td><input type="checkbox" class="o-on" ${l.pid?'checked':''} aria-label="Добавить"></td>
+      <td>${esc(l.raw)}${l.pid&&!l.sure?'<div class="muted">проверьте товар</div>':''}${!l.pid?'<div class="muted">нет в каталоге — выберите или пропустите</div>':''}</td>
+      <td><select class="o-p"><option value="">— не найдено —</option>${(l.cands||[]).map(id=>S.products.get(id)).filter(Boolean).map(p=>`<option value="${esc(p.id)}" ${p.id===l.pid?'selected':''}>${esc(label(p))}</option>`).join('')}</select></td>
+      <td class="n"><input class="o-q" type="number" min="0" step="any" value="${esc(l.qty)}" style="width:90px"></td></tr>`).join('')}</tbody></table>
+    <div class="bar" style="margin:8px 0 0"><button type="button" class="pri sm" id="d-ocr-add">Добавить отмеченные в сделку</button></div>`;
+    out.querySelectorAll('.o-p').forEach(sel=>sel.onchange=()=>{const tr=sel.closest('tr');tr.querySelector('.o-on').checked=!!sel.value;tr.className=sel.value?'':'miss'});
+    $('#d-ocr-add').onclick=()=>{
+      const cid=$('#d-client').value||j.clientId||'';
+      if(!$('#d-client').value&&j.clientId){$('#d-client').value=j.clientId;$('#d-client').dispatchEvent(new Event('change'))}
+      const rows=[...out.querySelectorAll('tr[data-oi]')],add=[],skip=[];
+      for(const tr of rows){const l=L[+tr.dataset.oi],pid=tr.querySelector('.o-p').value,qty=+tr.querySelector('.o-q').value||0;
+        if(tr.querySelector('.o-on').checked&&pid&&qty)add.push({pid,qty});else skip.push(l.raw+(l.qty?' — '+num(l.qty)+(l.unit?' '+l.unit:''):''))}
+      if(!add.length){toast('Отметьте хотя бы одну найденную позицию');return}
+      // drop the empty starter row, merge repeats of the same product
+      box.querySelectorAll('.item').forEach(r=>{if(!r.querySelector('.i-p').value)r.remove()});
+      const have=new Map([...box.querySelectorAll('.item')].map(r=>[r.querySelector('.i-p').value,r]));
+      for(const a of add){const ex=have.get(a.pid);if(ex){const q=ex.querySelector('.i-q');q.value=(+q.value||0)+a.qty;continue}
+        const p=S.products.get(a.pid);box.insertAdjacentHTML('beforeend',itemRow({pid:a.pid,qty:a.qty,price:clientPrice(p,cid)}));have.set(a.pid,box.lastElementChild)}
+      const note=$('#d-note'),extra=[j.note&&'Из заявки: '+j.note,skip.length&&'Не добавлено из заявки (нет в каталоге / пропущено): '+skip.join('; ')].filter(Boolean).join('\n');
+      if(extra&&!note.value.includes(extra))note.value=(note.value?note.value+'\n':'')+extra;
+      if(!$('#d-title').value)$('#d-title').value='Заявка '+(j.client||'')+' '+fdate(today());
+      recalc();pane.hidden=true;toast(`Добавлено позиций: ${add.length}`+(skip.length?`, не добавлено: ${skip.length} (записаны в заметки)`:'')+' — проверьте количество и цены')};
+  };
 }
 
 

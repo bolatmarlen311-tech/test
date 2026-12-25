@@ -163,6 +163,93 @@ async function extractProducts(req, res, token, body) {
   }
 }
 
+// A photo or text of a customer's / foreman's request → lines matched to the catalogue.
+// Step 1 reads the request (vision); step 2 picks each line's product among a local shortlist,
+// so the whole catalogue is never sent to the model.
+const NORM = s => String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[φф⌀ø]\s*(?=\d)/g, ' ')
+  .replace(/(\d),(\d)/g, '$1.$2').replace(/(\d)\s*[*х×x]\s*(?=\d)/g, '$1 ').replace(/[″"”“]/g, ' ')
+  .replace(/([a-zа-я])(\d)/g, '$1 $2').replace(/(\d)([a-zа-я])/g, '$1 $2');
+const TOK = s => {
+  const n = NORM(s);
+  const t = (n.match(/\d+\/\d+|\d+(?:\.\d+)?|[a-zа-я]{2,}/g) || [])
+    .map(t => /^\d/.test(t) ? t.replace(/\.0+$/, '') : t.slice(0, 5)).filter(t => !['мм', 'mm', 'шт', 'для', 'с', 'из'].includes(t));
+  // a size like 20-20-20 or 25 3.5 is one fact: keep the whole sequence as its own token too
+  for (const m of n.match(/\d+(?:\.\d+)?(?:\s*[-\s]\s*\d+(?:\.\d+)?)+/g) || []) t.push('#' + m.split(/[-\s]+/).map(x => x.replace(/\.0+$/, '')).join('-'));
+  return t;
+};
+function shortlist(products, query, n) {
+  const qt = [...new Set(TOK(query))];
+  if (!qt.length) return [];
+  return products.map(p => {
+    const pt = new Set(p._t);
+    let s = 0;
+    for (const t of qt) if (pt.has(t)) s += t[0] === '#' ? 6 : /^\d/.test(t) ? 3 : (p._w[t] || 1);
+    return [s, p];
+  }).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]).slice(0, n).map(x => x[1]);
+}
+async function readOrder(req, res, token, body) {
+  const images = (Array.isArray(body.images) ? body.images : []).filter(u => /^data:image\/(jpeg|png|webp);base64,/.test(String(u))).slice(0, 4);
+  const text = String(body.text || '').slice(0, 8000);
+  if (!images.length && !text.trim()) return res.status(400).json({ error: 'Добавьте фото или текст заявки.' });
+  if (images.reduce((a, u) => a + u.length, 0) > 4_000_000) return res.status(413).json({ error: 'Фото слишком большие.' });
+  let products, clients;
+  try {
+    const member = await sb('/rest/v1/rpc/is_crm_member', token, { method: 'POST', body: '{}' });
+    if (member !== true) return res.status(403).json({ error: 'У вас нет доступа к CRM.' });
+    [products, clients] = await Promise.all([
+      sb('/rest/v1/products?select=id,name,size,sku,unit&limit=5000', token),
+      sb('/rest/v1/clients?select=id,name,company&limit=2000', token).catch(() => []),
+    ]);
+  } catch (e) {
+    return res.status(e.status === 401 ? 401 : 502).json({ error: e.status === 401 ? 'Сессия истекла, войдите снова.' : 'Не удалось прочитать каталог.' });
+  }
+  const read = `Ты читаешь заявку на сантехнику и инженерные материалы: фото рукописной записи, бланка, скриншот WhatsApp или текст от клиента или прораба.
+Верни ТОЛЬКО JSON без markdown:
+{"lines":[{"raw":"строка как написано","q":"что это за товар полными словами для поиска по каталогу","qty":число,"unit":"шт|м|компл|кг|уп или пусто"}],"client":"имя клиента/компании/объекта, если написано, иначе пусто","note":"адрес, срок, телефон и прочее, если есть, иначе пусто","unreadable":"что не удалось прочитать, иначе пусто"}
+Правила:
+- одна позиция заявки = одна строка; заголовки, подписи и итоги не выписывай;
+- в "q" раскрой сокращения и жаргон: ППР/PPR → полипропилен, PEX/сшивка → сшитый полиэтилен, пресс → пресс-фитинг, НР/ВР → наружная/внутренняя резьба, ам. → американка, кран шар. → кран шаровой; диаметры пиши цифрами (20, 25*3.5, 3/4", DN50);
+- количество — число; если не указано, 1; «бухта», «уп.» оставь в unit;
+- не угадывай неразборчивое: такую строку выпиши как есть в raw, а в "unreadable" коротко скажи, что непонятно.`;
+  const content = [{ type: 'text', text: text.trim() ? 'Текст заявки:\n' + text : 'Прочитай заявку на фото.' }, ...images.map(url => ({ type: 'image_url', image_url: { url } }))];
+  let parsed;
+  try {
+    const { text: out } = await openrouter([{ role: 'system', content: read }, { role: 'user', content }], 3000);
+    const m = out.match(/\{[\s\S]*\}/);
+    parsed = m ? JSON.parse(m[0]) : null;
+  } catch (e) {
+    if (e.upstream) return res.status(502).json({ error: e.message });
+    parsed = null;
+  }
+  if (!parsed || !Array.isArray(parsed.lines)) return res.status(502).json({ error: 'ИИ не смог прочитать заявку. Попробуйте фото чётче или вставьте текст.' });
+  const lines = parsed.lines.slice(0, 80).map(l => ({ raw: String(l?.raw || '').slice(0, 200), q: String(l?.q || l?.raw || '').slice(0, 200), qty: Math.max(0, Number(String(l?.qty).replace(',', '.')) || 1), unit: String(l?.unit || '').slice(0, 12) })).filter(l => l.raw || l.q);
+  // rarer words weigh more: «латунь» is everywhere, «коллектор» is telling
+  const df = {};
+  for (const p of products) { p._t = [...new Set(TOK(`${p.name} ${p.size || ''} ${p.sku || ''}`))]; for (const t of p._t) df[t] = (df[t] || 0) + 1; }
+  const N = products.length || 1;
+  for (const p of products) { p._w = {}; for (const t of p._t) p._w[t] = 1 + Math.log(N / df[t]); }
+  const cands = lines.map(l => shortlist(products, l.q + ' ' + l.raw, 12));
+  let picks = [];
+  if (cands.some(c => c.length)) {
+    const list = lines.map((l, i) => `#${i} «${l.raw}» (${l.q})\n` + (cands[i].length ? cands[i].map(p => `  ${p.id}: ${p.name}${p.size && !p.name.includes(p.size) ? ' | ' + p.size : ''} [${p.unit || 'шт'}]`).join('\n') : '  — кандидатов нет')).join('\n');
+    try {
+      const { text: out } = await openrouter([{ role: 'system', content: `Сопоставь строки заявки с товарами каталога. Для каждой строки выбери id одного кандидата, который точно соответствует (тип, материал, диаметр/размер, резьба). Если подходящего нет или размер не совпадает — пустая строка. sure=true только если совпадает и тип, и размер.
+Верни ТОЛЬКО JSON-массив: [{"i":номер,"id":"id или пусто","sure":true|false}]` }, { role: 'user', content: list }], 2000);
+      const m = out.match(/\[[\s\S]*\]/);
+      picks = m ? JSON.parse(m[0]) : [];
+    } catch { picks = []; }
+  }
+  const byI = new Map((Array.isArray(picks) ? picks : []).map(p => [Number(p?.i), p]));
+  const result = lines.map((l, i) => {
+    const pk = byI.get(i), ids = cands[i].map(p => p.id);
+    const pid = pk && ids.includes(pk.id) ? pk.id : '';
+    return { raw: l.raw, q: l.q, qty: l.qty, unit: l.unit, pid, sure: !!(pid && pk.sure), cands: (pid ? [pid, ...ids.filter(x => x !== pid)] : ids).slice(0, 8) };
+  });
+  const cq = String(parsed.client || '').trim().toLowerCase();
+  const client = cq.length > 2 ? (clients || []).find(c => [c.company, c.name].some(n => n && (n.toLowerCase().includes(cq) || cq.includes(n.toLowerCase())))) : null;
+  return res.status(200).json({ lines: result, client: String(parsed.client || '').slice(0, 120), clientId: client?.id || '', note: String(parsed.note || '').slice(0, 500), unreadable: String(parsed.unreadable || '').slice(0, 300) });
+}
+
 async function loadData(token) {
   const member = await sb('/rest/v1/rpc/is_crm_member', token, { method: 'POST', body: '{}' });
   if (member !== true) throw Object.assign(new Error('forbidden'), { status: 403 });
@@ -209,6 +296,7 @@ export default async function handler(req, res) {
   let body = req.body;
   if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = {}; } }
   if (body?.mode === 'extract_products') return extractProducts(req, res, token, body);
+  if (body?.mode === 'read_order') return readOrder(req, res, token, body);
   const currency = String(body?.currency || '₸').slice(0, 8);
   const userEmail = (() => { try { return JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString()).email || ''; } catch { return ''; } })().toLowerCase();
 
