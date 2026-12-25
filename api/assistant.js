@@ -189,8 +189,11 @@ function shortlist(products, query, n) {
 }
 async function readOrder(req, res, token, body) {
   const images = (Array.isArray(body.images) ? body.images : []).filter(u => /^data:image\/(jpeg|png|webp);base64,/.test(String(u))).slice(0, 4);
-  const text = String(body.text || '').slice(0, 8000);
-  if (!images.length && !text.trim()) return res.status(400).json({ error: 'Добавьте фото или текст заявки.' });
+  const text = String(body.text || '').slice(0, 16000);
+  // a specification already split into rows in the browser (Excel): only the catalogue match is left
+  const pre = (Array.isArray(body.lines) ? body.lines : []).slice(0, 150);
+  const hint = String(body.sec || '').slice(0, 40);
+  if (!images.length && !text.trim() && !pre.length) return res.status(400).json({ error: 'Добавьте фото, файл или текст заявки.' });
   if (images.reduce((a, u) => a + u.length, 0) > 4_000_000) return res.status(413).json({ error: 'Фото слишком большие.' });
   let products, clients;
   try {
@@ -203,18 +206,25 @@ async function readOrder(req, res, token, body) {
   } catch (e) {
     return res.status(e.status === 401 ? 401 : 502).json({ error: e.status === 401 ? 'Сессия истекла, войдите снова.' : 'Не удалось прочитать каталог.' });
   }
-  const read = `Ты читаешь заявку на сантехнику и инженерные материалы: фото рукописной записи, бланка, скриншот WhatsApp или текст от клиента или прораба.
+  const read = `Ты читаешь заявку или спецификацию проекта на инженерные системы: фото рукописной записи, бланка, скриншот WhatsApp, текст от клиента или прораба, страницу спецификации оборудования, изделий и материалов (ГОСТ 21.110) разделов ОВ, ВК, ВН.
 Верни ТОЛЬКО JSON без markdown:
-{"lines":[{"raw":"строка как написано","q":"что это за товар полными словами для поиска по каталогу","qty":число,"unit":"шт|м|компл|кг|уп или пусто"}],"client":"имя клиента/компании/объекта, если написано, иначе пусто","note":"адрес, срок, телефон и прочее, если есть, иначе пусто","unreadable":"что не удалось прочитать, иначе пусто"}
+{"lines":[{"raw":"строка как написано (наименование, тип/марка)","q":"что это за товар полными словами для поиска по каталогу","qty":число,"unit":"шт|м|компл|кг|уп или пусто","sec":"ОВ|ВК|ВН или пусто","sys":"система: Т1, В1, Т3, К1, П1 и т.п. или пусто"}],"client":"имя клиента/компании/объекта, если написано, иначе пусто","note":"адрес, срок, телефон и прочее, если есть, иначе пусто","unreadable":"что не удалось прочитать, иначе пусто"}
 Правила:
 - одна позиция заявки = одна строка; заголовки, подписи и итоги не выписывай;
 - в "q" раскрой сокращения и жаргон: ППР/PPR → полипропилен, PEX/сшивка → сшитый полиэтилен, пресс → пресс-фитинг, НР/ВР → наружная/внутренняя резьба, ам. → американка, кран шар. → кран шаровой; диаметры пиши цифрами (20, 25*3.5, 3/4", DN50);
 - количество — число; если не указано, 1; «бухта», «уп.» оставь в unit;
-- не угадывай неразборчивое: такую строку выпиши как есть в raw, а в "unreadable" коротко скажи, что непонятно.`;
+- не угадывай неразборчивое: такую строку выпиши как есть в raw, а в "unreadable" коротко скажи, что непонятно.
+Для спецификации:
+- бери колонки «Наименование и техническая характеристика», «Тип, марка», «Ед. изм.», «Кол.»; номер позиции, код, завод, массу и примечание в raw не пиши;
+- раздел "sec": ОВ — отопление, теплоснабжение, ИТП (системы Т1, Т2, Т11, О), ВК — водопровод и канализация (В1, В2, Т3, Т4, К1, К2), ВН — вентиляция и кондиционирование (П, В, ПВ, К); определяй по заголовкам и шифру листа; заголовок раздела строкой не выписывай, но применяй к строкам ниже;
+- строки «Трубы…», «Фитинги…» без количества — это заголовки групп: добавляй их слова в "q" следующих строк, сами не выписывай;
+- количество в метрах для труб, в штуках для остального; если указано «по месту», ставь 1 и допиши «по месту» в raw.${hint ? `
+Предыдущая часть документа закончилась в разделе: ${hint}.` : ''}`;
   const content = [{ type: 'text', text: text.trim() ? 'Текст заявки:\n' + text : 'Прочитай заявку на фото.' }, ...images.map(url => ({ type: 'image_url', image_url: { url } }))];
   let parsed;
-  try {
-    const { text: out } = await openrouter([{ role: 'system', content: read }, { role: 'user', content }], 3000);
+  if (pre.length) parsed = { lines: pre };
+  else try {
+    const { text: out } = await openrouter([{ role: 'system', content: read }, { role: 'user', content }], 8000);
     const m = out.match(/\{[\s\S]*\}/);
     parsed = m ? JSON.parse(m[0]) : null;
   } catch (e) {
@@ -222,19 +232,19 @@ async function readOrder(req, res, token, body) {
     parsed = null;
   }
   if (!parsed || !Array.isArray(parsed.lines)) return res.status(502).json({ error: 'ИИ не смог прочитать заявку. Попробуйте фото чётче или вставьте текст.' });
-  const lines = parsed.lines.slice(0, 80).map(l => ({ raw: String(l?.raw || '').slice(0, 200), q: String(l?.q || l?.raw || '').slice(0, 200), qty: Math.max(0, Number(String(l?.qty).replace(',', '.')) || 1), unit: String(l?.unit || '').slice(0, 12) })).filter(l => l.raw || l.q);
+  const lines = parsed.lines.slice(0, 150).map(l => ({ raw: String(l?.raw || '').slice(0, 200), q: String(l?.q || l?.raw || '').slice(0, 200), qty: Math.max(0, Number(String(l?.qty).replace(/\s/g, '').replace(',', '.')) || 1), unit: String(l?.unit || '').slice(0, 12), sec: ['ОВ', 'ВК', 'ВН'].includes(l?.sec) ? l.sec : '', sys: String(l?.sys || '').slice(0, 12) })).filter(l => l.raw || l.q);
   // rarer words weigh more: «латунь» is everywhere, «коллектор» is telling
   const df = {};
   for (const p of products) { p._t = [...new Set(TOK(`${p.name} ${p.size || ''} ${p.sku || ''}`))]; for (const t of p._t) df[t] = (df[t] || 0) + 1; }
   const N = products.length || 1;
   for (const p of products) { p._w = {}; for (const t of p._t) p._w[t] = 1 + Math.log(N / df[t]); }
-  const cands = lines.map(l => shortlist(products, l.q + ' ' + l.raw, 12));
+  const cands = lines.map(l => shortlist(products, l.q + ' ' + l.raw, lines.length > 60 ? 8 : 12));
   let picks = [];
   if (cands.some(c => c.length)) {
     const list = lines.map((l, i) => `#${i} «${l.raw}» (${l.q})\n` + (cands[i].length ? cands[i].map(p => `  ${p.id}: ${p.name}${p.size && !p.name.includes(p.size) ? ' | ' + p.size : ''} [${p.unit || 'шт'}]`).join('\n') : '  — кандидатов нет')).join('\n');
     try {
       const { text: out } = await openrouter([{ role: 'system', content: `Сопоставь строки заявки с товарами каталога. Для каждой строки выбери id одного кандидата, который точно соответствует (тип, материал, диаметр/размер, резьба). Если подходящего нет или размер не совпадает — пустая строка. sure=true только если совпадает и тип, и размер.
-Верни ТОЛЬКО JSON-массив: [{"i":номер,"id":"id или пусто","sure":true|false}]` }, { role: 'user', content: list }], 2000);
+Верни ТОЛЬКО JSON-массив: [{"i":номер,"id":"id или пусто","sure":true|false}]` }, { role: 'user', content: list }], 4000);
       const m = out.match(/\[[\s\S]*\]/);
       picks = m ? JSON.parse(m[0]) : [];
     } catch { picks = []; }
@@ -243,7 +253,7 @@ async function readOrder(req, res, token, body) {
   const result = lines.map((l, i) => {
     const pk = byI.get(i), ids = cands[i].map(p => p.id);
     const pid = pk && ids.includes(pk.id) ? pk.id : '';
-    return { raw: l.raw, q: l.q, qty: l.qty, unit: l.unit, pid, sure: !!(pid && pk.sure), cands: (pid ? [pid, ...ids.filter(x => x !== pid)] : ids).slice(0, 8) };
+    return { raw: l.raw, q: l.q, qty: l.qty, unit: l.unit, sec: l.sec, sys: l.sys, pid, sure: !!(pid && pk.sure), cands: (pid ? [pid, ...ids.filter(x => x !== pid)] : ids).slice(0, 8) };
   });
   const cq = String(parsed.client || '').trim().toLowerCase();
   const client = cq.length > 2 ? (clients || []).find(c => [c.company, c.name].some(n => n && (n.toLowerCase().includes(cq) || cq.includes(n.toLowerCase())))) : null;

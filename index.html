@@ -148,7 +148,7 @@ dialog.wide{width:min(1040px,calc(100vw - 24px))}
 table.kitt{width:100%;border-collapse:collapse;font-size:14px;margin:4px 0}table.kitt td,table.kitt th{border-bottom:1px solid #e3e7ea;padding:5px 6px;text-align:left;vertical-align:top}table.kitt input,table.kitt select{width:100%}table.kitt input[type=checkbox]{width:auto}table.kitt tr.chk{background:#fff8e1}table.kitt tr.miss{background:#fdecea}
 .tchk{display:grid;gap:4px;margin:6px 0}.tchk label,label.chkl{display:flex;flex-direction:row;align-items:center;gap:8px;color:var(--ink,#111);font-size:15px}.tchk input,label.chkl input{width:20px;height:20px;flex:none;margin:0}.trules ol{font-size:14px;margin:6px 0;padding-left:20px}.sigw{position:relative;margin-top:4px}canvas.sig{width:100%;max-width:600px;height:150px;border:1px dashed #9aa5ad;border-radius:8px;background:#fff;display:block}.sigw button{position:absolute;top:6px;left:min(calc(100% - 80px),520px)}
 #tl-kpi .kpi{cursor:pointer;text-align:left;font:inherit;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:inherit}#tl-kpi .kpi+.kpi{border-left:1px solid var(--rule)}#tl-kpi .kpi.on{border-bottom-color:var(--accent,#c4161c)}
-.ocr{border:1px dashed var(--line,#ccc);border-radius:10px;padding:10px;margin:0 0 10px}table.ocrt{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}table.ocrt td,table.ocrt th{border-bottom:1px solid #e3e7ea;padding:5px 6px;text-align:left;vertical-align:top}table.ocrt select{width:100%;min-width:220px}table.ocrt tr.chk{background:#fff8e1}table.ocrt tr.miss{background:#fdecea}
+.ocr{border:1px dashed var(--line,#ccc);border-radius:10px;padding:10px;margin:0 0 10px}table.ocrt{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}table.ocrt td,table.ocrt th{border-bottom:1px solid #e3e7ea;padding:5px 6px;text-align:left;vertical-align:top}table.ocrt select{width:100%;min-width:220px}table.ocrt tr.chk{background:#fff8e1}table.ocrt tr.miss{background:#fdecea}table.ocrt tr.sech td{background:#eef2f5;border-top:2px solid #cfd8de}
 table.ved tr.ovr td{background:color-mix(in srgb,var(--red) 10%,transparent)}table.ved tr.okr td{background:color-mix(in srgb,#2e8b57 10%,transparent)}
 #m-tabs button{font-size:16px}
 @media(max-width:600px){.item{grid-template-columns:minmax(0,1fr) 64px 92px 44px}.kpi+.kpi{border-left:0;padding-left:0;border-top:1px solid var(--rule)}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
@@ -773,8 +773,8 @@ function editDeal(id,stage){
   <label>Получение<select id="d-delivery" ${dis}><option value="delivery" ${d.delivery!=='pickup'?'selected':''}>Доставка</option><option value="pickup" ${d.delivery==='pickup'?'selected':''}>Самовывоз со склада</option></select></label>
   ${field('d-ddate','Дата доставки / выдачи',d.deliveryDate||'','date',dis)}
   <label id="d-addr-l">Адрес доставки<input id="d-addr" value="${esc(d.address||'')}" placeholder="${esc(cl?.address||'адрес из карточки клиента')}" ${dis}></label></div>
-  <div><div class="bar" style="margin:0 0 8px"><h3 style="flex:1">Позиции</h3>${ro?'':'<button type="button" class="sm" id="d-ocr">📷 Заявка с фото</button><button type="button" class="sm" id="d-fit">+ Фитинги к товарам</button><button type="button" class="sm" id="d-add">+ Позиция</button>'}</div>${ro?'':`<div id="d-ocr-box" class="ocr" hidden><p class="muted" style="margin:0 0 6px">Сфотографируйте заявку (от руки, бланк, скриншот WhatsApp) или вставьте текст — ИИ прочитает позиции и подберёт товары из каталога. Проверьте результат перед добавлением.</p>
-  <div class="bar" style="margin:0 0 6px"><label class="sm" style="flex-direction:row;align-items:center;gap:6px">Фото<input id="d-ocr-f" type="file" accept="image/*" multiple style="width:auto"></label><span id="d-ocr-n" class="muted"></span></div>
+  <div><div class="bar" style="margin:0 0 8px"><h3 style="flex:1">Позиции</h3>${ro?'':'<button type="button" class="sm" id="d-ocr">📷 Заявка / спецификация</button><button type="button" class="sm" id="d-fit">+ Фитинги к товарам</button><button type="button" class="sm" id="d-add">+ Позиция</button>'}</div>${ro?'':`<div id="d-ocr-box" class="ocr" hidden><p class="muted" style="margin:0 0 6px">Загрузите спецификацию проекта (Excel или PDF, разделы ОВ / ВК / ВН), фото заявки (от руки, бланк, скриншот WhatsApp) или вставьте текст — ИИ прочитает позиции, разложит по разделам и подберёт товары из каталога. Проверьте результат перед добавлением.</p>
+  <div class="bar" style="margin:0 0 6px"><label class="sm" style="flex-direction:row;align-items:center;gap:6px">Файлы<input id="d-ocr-f" type="file" accept="image/*,.pdf,.xlsx,.xls,.csv" multiple style="width:auto"></label><span id="d-ocr-n" class="muted"></span></div>
   <textarea id="d-ocr-t" placeholder="…или вставьте текст заявки: «Труба 20 сшивка 200 м, тройник пресс 20 — 15 шт»" style="min-height:60px"></textarea>
   <div class="bar" style="margin:6px 0 0"><button type="button" class="pri sm" id="d-ocr-go">Распознать</button><span id="d-ocr-s" class="muted"></span></div><div id="d-ocr-out"></div></div>`}<div class="items" id="d-items">${(d.items.length?d.items:[{}]).map(itemRow).join('')}</div>${prods.length?'':'<p class="note">Сначала добавьте товары в разделе «Товары и склад».</p>'}</div>
   <div class="tot" id="d-tot"></div>
@@ -866,47 +866,113 @@ function shrink(file,max=1600){return new Promise((ok,no)=>{const im=new Image()
   im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
     c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',0.85))};
   im.onerror=()=>{URL.revokeObjectURL(u);no(new Error('Не удалось открыть фото '+file.name))};im.src=u})}
+// --- reading a request or a project specification (ГОСТ 21.110, sections ОВ / ВК / ВН) ---
+const SECN={'ОВ':'ОВ — отопление','ВК':'ВК — водопровод и канализация','ВН':'ВН — вентиляция','':'Без раздела'};
+const secOf=t=>{t=String(t||'').toLowerCase();return /отоплен|теплоснаб|теплов|итп|котельн/.test(t)?'ОВ':/водопровод|канализац|водоснаб|водоотвед|гвс|хвс/.test(t)?'ВК':/вентиляц|кондиционир|дымоудал/.test(t)?'ВН':''};
+let pdfP=null;
+const pdfLib=()=>pdfP||=import('/vendor/pdf.min.mjs').then(m=>{m.GlobalWorkerOptions.workerSrc='/vendor/pdf.worker.min.mjs';return m}).catch(e=>{pdfP=null;throw new Error('Не загрузилась библиотека PDF')});
+// a spreadsheet with a «Наименование … Кол.» header is split into rows right here, without the AI reading it
+function specFromSheet(rows,sheet){
+  const low=r=>r.map(c=>String(c??'').toLowerCase().replace(/\s+/g,' ').trim());
+  const hi=rows.slice(0,40).findIndex(r=>{const l=low(r);return l.some(c=>c.includes('наименов'))&&l.some(c=>/^кол|количеств/.test(c))});
+  if(hi<0)return null;
+  const h=low(rows[hi]),col=re=>h.findIndex(c=>re.test(c));
+  const cN=col(/наименов/),cM=col(/тип|марк|артикул/),cU=col(/^ед|единиц/),cQ=col(/^кол|количеств/);
+  let sec=secOf(sheet),grp='';const out=[];
+  for(const r of rows.slice(hi+1)){
+    const name=String(r[cN]??'').replace(/\s+/g,' ').trim(),mark=cM>=0&&cM!==cN?String(r[cM]??'').trim():'',q=String(r[cQ]??'').replace(/\s/g,'').replace(',','.');
+    if(!name&&!mark)continue;
+    const qty=parseFloat(q);
+    if(!(qty>0)){const s=secOf(name);if(s){sec=s;grp=''}else if(name.length<80)grp=name.replace(/[:.]$/,'');continue}
+    const raw=[name,mark].filter(Boolean).join(' ');
+    out.push({raw,q:(grp&&!raw.toLowerCase().includes(grp.toLowerCase().split(' ')[0])?grp+' ':'')+raw,qty,unit:cU>=0?String(r[cU]??'').trim():'',sec});
+  }
+  return out;
+}
+async function prepOcrJobs(files,text){
+  const jobs=[],photos=[],names=[];
+  for(const f of files){names.push(f.name);
+    if(/^image\//.test(f.type)){photos.push(await shrink(f));continue}
+    if(/\.(xlsx|xls|csv)$/i.test(f.name)){const X=await xlsxLib(),wb=X.read(await f.arrayBuffer(),{type:'array'});
+      for(const sn of wb.SheetNames){const rows=X.utils.sheet_to_json(wb.Sheets[sn],{header:1,blankrows:false,raw:false});if(!rows.length)continue;
+        const L=specFromSheet(rows,sn);
+        if(L&&L.length)for(let i=0;i<L.length;i+=100)jobs.push({lines:L.slice(i,i+100),label:`${f.name} · ${sn}`});
+        else pushText(jobs,rows.map(r=>r.join('\t')).join('\n'),`${f.name} · ${sn}`)}
+      continue}
+    if(/\.pdf$/i.test(f.name)||f.type==='application/pdf'){const lib=await pdfLib(),doc=await lib.getDocument({data:await f.arrayBuffer()}).promise,pages=[];let chars=0;
+      for(let n=1;n<=Math.min(doc.numPages,40);n++){const pg=await doc.getPage(n),tc=await pg.getTextContent(),rows=new Map;
+        for(const it of tc.items){if(!it.str?.trim())continue;const y=Math.round(it.transform[5]/3);(rows.get(y)||rows.set(y,[]).get(y)).push(it)}
+        const txt=[...rows.entries()].sort((a,b)=>b[0]-a[0]).map(([,its])=>its.sort((a,b)=>a.transform[4]-b.transform[4]).map(i=>i.str.trim()).join(' | ')).join('\n');
+        chars+=txt.length;pages.push({pg,txt})}
+      if(chars>pages.length*150){for(let i=0;i<pages.length;i++)pushText(jobs,pages[i].txt,`${f.name} · стр. ${i+1}`)}
+      else{const shots=[];for(const {pg} of pages.slice(0,12)){const v=pg.getViewport({scale:1}),k=1800/Math.max(v.width,v.height),vp=pg.getViewport({scale:k}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;shots.push(c.toDataURL('image/jpeg',0.8))}
+        for(let i=0;i<shots.length;i+=2)jobs.push({images:shots.slice(i,i+2),label:`${f.name} · скан, стр. ${i+1}${shots[i+1]?'–'+(i+2):''}`});
+        if(pages.length>12)toast('Скан PDF: прочитаны первые 12 страниц')}
+      continue}
+    toast('Этот файл не поддерживается: '+f.name)}
+  for(let i=0;i<photos.length;i+=3)jobs.push({images:photos.slice(i,i+3),label:'фото'});
+  if(text)pushText(jobs,text,'текст');
+  return {jobs,names};
+}
+// long text goes in parts so one request stays well inside the server's time limit
+function pushText(jobs,t,label){const L=String(t).split('\n');let buf=[],len=0;
+  const flush=()=>{if(buf.join('').trim())jobs.push({text:buf.join('\n'),label});buf=[];len=0};
+  for(const l of L){if(buf.length>=70||len+l.length>11000)flush();buf.push(l);len+=l.length+1}flush()}
 function bindOcr({box,itemRow,recalc}){
-  const pane=$('#d-ocr-box');let imgs=[];
+  const pane=$('#d-ocr-box');let files=[];
   $('#d-ocr').onclick=()=>{pane.hidden=!pane.hidden};
-  $('#d-ocr-f').onchange=async e=>{imgs=[];const fs=[...e.target.files].slice(0,4);
-    try{for(const f of fs)imgs.push(await shrink(f))}catch(err){toast(err.message)}
-    $('#d-ocr-n').textContent=imgs.length?`выбрано фото: ${imgs.length}`+(e.target.files.length>4?' (не больше 4)':''):''};
+  $('#d-ocr-f').onchange=e=>{files=[...e.target.files].slice(0,10);$('#d-ocr-n').textContent=files.length?`файлов: ${files.length}`+(e.target.files.length>10?' (не больше 10)':''):''};
   const label=p=>p?`${p.name}${p.size&&!p.name.includes(p.size)?' · '+p.size:''} (своб. ${num(free(p))})`:'';
-  $('#d-ocr-go').onclick=async()=>{const text=$('#d-ocr-t').value.trim();if(!imgs.length&&!text){toast('Выберите фото или вставьте текст заявки');return}
-    const b=$('#d-ocr-go'),st=$('#d-ocr-s'),out=$('#d-ocr-out');b.disabled=true;st.textContent='ИИ читает заявку… (10–40 секунд)';out.innerHTML='';
-    let j;
-    try{const {data:{session}}=await sb.auth.getSession();
-      const r=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(session?.access_token||'')},body:JSON.stringify({mode:'read_order',images:imgs,text})});
-      j=await r.json().catch(()=>({}));if(!r.ok){st.textContent='';toast(j.error||'ИИ не ответил ('+r.status+')');b.disabled=false;return}}
-    catch(e){st.textContent='';toast('Нет связи с сервером');b.disabled=false;return}
+  $('#d-ocr-go').onclick=async()=>{const text=$('#d-ocr-t').value.trim();if(!files.length&&!text){toast('Выберите фото, файл спецификации или вставьте текст');return}
+    const b=$('#d-ocr-go'),st=$('#d-ocr-s'),out=$('#d-ocr-out');b.disabled=true;out.innerHTML='';st.textContent='Готовлю файлы…';
+    let prep;try{prep=await prepOcrJobs(files,text)}catch(e){toast(e.message||String(e));st.textContent='';b.disabled=false;return}
+    if(!prep.jobs.length){st.textContent='Нечего распознавать';b.disabled=false;return}
+    const {data:{session}}=await sb.auth.getSession();
+    const j={lines:[],client:'',clientId:'',note:'',unreadable:[]};let sec='',failed=0;
+    for(let n=0;n<prep.jobs.length;n++){const job=prep.jobs[n];
+      st.textContent=`ИИ читает ${prep.jobs.length>1?`часть ${n+1} из ${prep.jobs.length} (${job.label})`:'заявку'}… найдено позиций: ${j.lines.length}`;
+      try{const r=await fetch('/api/assistant',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(session?.access_token||'')},body:JSON.stringify({mode:'read_order',images:job.images||[],text:job.text||'',lines:job.lines||[],sec})});
+        const x=await r.json().catch(()=>({}));
+        if(!r.ok){if(r.status===402||r.status===401||r.status===403){toast(x.error||'Ошибка');break}failed++;continue}
+        for(const l of x.lines||[]){if(!l.sec)l.sec=sec;else sec=l.sec;j.lines.push(l)}
+        if(!j.client&&x.client){j.client=x.client;j.clientId=x.clientId||''}if(!j.note&&x.note)j.note=x.note;if(x.unreadable)j.unreadable.push(x.unreadable)}
+      catch(e){failed++}}
     b.disabled=false;b.textContent='Распознать заново';
-    const L=j.lines||[];if(!L.length){st.textContent='Позиций не найдено';return}
-    const ok=L.filter(l=>l.pid).length;st.textContent=`Прочитано строк: ${L.length}, найдено в каталоге: ${ok}`;
-    out.innerHTML=`${j.unreadable?`<p class="warn" style="margin:6px 0">Неразборчиво: ${esc(j.unreadable)}</p>`:''}
-    ${j.client||j.note?`<p class="muted" style="margin:6px 0">${j.client?'Клиент в заявке: <b>'+esc(j.client)+'</b>'+(j.clientId?' — найден в CRM':' — в CRM не найден')+'. ':''}${j.note?'Примечание: '+esc(j.note):''}</p>`:''}
-    <table class="ocrt"><thead><tr><th></th><th>В заявке</th><th>Товар из каталога</th><th class="n">Кол-во</th></tr></thead><tbody>${L.map((l,i)=>`<tr class="${l.pid?(l.sure?'':'chk'):'miss'}" data-oi="${i}">
+    const L=j.lines;if(!L.length){st.textContent=failed?'ИИ не ответил — попробуйте ещё раз':'Позиций не найдено';return}
+    const ok=L.filter(l=>l.pid).length;st.textContent=`Прочитано позиций: ${L.length}, найдено в каталоге: ${ok}`+(failed?` · не прочиталось частей: ${failed} — распознайте их ещё раз`:'');
+    const secs=['ОВ','ВК','ВН',''].filter(s=>L.some(l=>(l.sec||'')===s)),many=secs.length>1||secs[0];
+    const row=(l,i)=>`<tr class="${l.pid?(l.sure?'':'chk'):'miss'}" data-oi="${i}" data-sec="${esc(l.sec||'')}">
       <td><input type="checkbox" class="o-on" ${l.pid?'checked':''} aria-label="Добавить"></td>
-      <td>${esc(l.raw)}${l.pid&&!l.sure?'<div class="muted">проверьте товар</div>':''}${!l.pid?'<div class="muted">нет в каталоге — выберите или пропустите</div>':''}</td>
+      <td>${esc(l.raw)}${l.sys?` <span class="muted">${esc(l.sys)}</span>`:''}${l.pid&&!l.sure?'<div class="muted">проверьте товар</div>':''}${!l.pid?'<div class="muted">нет в каталоге — выберите или пропустите</div>':''}</td>
       <td><select class="o-p"><option value="">— не найдено —</option>${(l.cands||[]).map(id=>S.products.get(id)).filter(Boolean).map(p=>`<option value="${esc(p.id)}" ${p.id===l.pid?'selected':''}>${esc(label(p))}</option>`).join('')}</select></td>
-      <td class="n"><input class="o-q" type="number" min="0" step="any" value="${esc(l.qty)}" style="width:90px"></td></tr>`).join('')}</tbody></table>
-    <div class="bar" style="margin:8px 0 0"><button type="button" class="pri sm" id="d-ocr-add">Добавить отмеченные в сделку</button></div>`;
+      <td class="n"><input class="o-q" type="number" min="0" step="any" value="${esc(l.qty)}" style="width:90px"> <span class="muted">${esc(l.unit||'')}</span></td></tr>`;
+    out.innerHTML=`${j.unreadable.length?`<p class="warn" style="margin:6px 0">Неразборчиво: ${esc(j.unreadable.join('; '))}</p>`:''}
+    ${j.client||j.note?`<p class="muted" style="margin:6px 0">${j.client?'Клиент / объект в документе: <b>'+esc(j.client)+'</b>'+(j.clientId?' — найден в CRM':' — в CRM не найден')+'. ':''}${j.note?'Примечание: '+esc(j.note):''}</p>`:''}
+    <table class="ocrt"><thead><tr><th></th><th>В документе</th><th>Товар из каталога</th><th class="n">Кол-во</th></tr></thead><tbody>${secs.map(s=>{const part=L.map((l,i)=>[l,i]).filter(([l])=>(l.sec||'')===s),f=part.filter(([l])=>l.pid).length;
+      return (many?`<tr class="sech"><td><input type="checkbox" class="o-sec" data-s="${esc(s)}" ${f?'checked':''} aria-label="Весь раздел"></td><td colspan="3"><b>${esc(SECN[s])}</b> <span class="muted">· позиций ${part.length}, найдено ${f}</span></td></tr>`:'')+part.map(([l,i])=>row(l,i)).join('')}).join('')}</tbody></table>
+    <div class="bar" style="margin:8px 0 0"><button type="button" class="pri sm" id="d-ocr-add">Добавить отмеченные в сделку</button>${L.some(l=>!l.pid)?`<button type="button" class="sm" id="d-ocr-miss">Excel: нет в каталоге (${L.filter(l=>!l.pid).length})</button>`:''}</div>`;
     out.querySelectorAll('.o-p').forEach(sel=>sel.onchange=()=>{const tr=sel.closest('tr');tr.querySelector('.o-on').checked=!!sel.value;tr.className=sel.value?'':'miss'});
+    out.querySelectorAll('.o-sec').forEach(c=>c.onchange=()=>out.querySelectorAll(`tr[data-oi][data-sec="${CSS.escape(c.dataset.s)}"]`).forEach(tr=>{tr.querySelector('.o-on').checked=c.checked&&!!tr.querySelector('.o-p').value}));
+    if($('#d-ocr-miss'))$('#d-ocr-miss').onclick=async()=>{let X;try{X=await xlsxLib()}catch(e){toast(e.message);return}
+      const rows=L.filter(l=>!l.pid).map(l=>[SECN[l.sec||''],l.sys||'',l.raw,l.qty,l.unit||'']);
+      const ws=X.utils.aoa_to_sheet([['Раздел','Система','Наименование, тип, марка','Кол-во','Ед.'],...rows]);ws['!cols']=[{wch:30},{wch:8},{wch:70},{wch:10},{wch:6}];
+      const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'Нет в каталоге');X.writeFile(wb,'net-v-kataloge-'+today()+'.xlsx')};
     $('#d-ocr-add').onclick=()=>{
       const cid=$('#d-client').value||j.clientId||'';
       if(!$('#d-client').value&&j.clientId){$('#d-client').value=j.clientId;$('#d-client').dispatchEvent(new Event('change'))}
-      const rows=[...out.querySelectorAll('tr[data-oi]')],add=[],skip=[];
-      for(const tr of rows){const l=L[+tr.dataset.oi],pid=tr.querySelector('.o-p').value,qty=+tr.querySelector('.o-q').value||0;
+      const add=[],skip=[];
+      for(const tr of out.querySelectorAll('tr[data-oi]')){const l=L[+tr.dataset.oi],pid=tr.querySelector('.o-p').value,qty=+tr.querySelector('.o-q').value||0;
         if(tr.querySelector('.o-on').checked&&pid&&qty)add.push({pid,qty});else skip.push(l.raw+(l.qty?' — '+num(l.qty)+(l.unit?' '+l.unit:''):''))}
       if(!add.length){toast('Отметьте хотя бы одну найденную позицию');return}
-      // drop the empty starter row, merge repeats of the same product
       box.querySelectorAll('.item').forEach(r=>{if(!r.querySelector('.i-p').value)r.remove()});
+      // one product can appear in several systems of a specification: sum it into one line
       const have=new Map([...box.querySelectorAll('.item')].map(r=>[r.querySelector('.i-p').value,r]));
       for(const a of add){const ex=have.get(a.pid);if(ex){const q=ex.querySelector('.i-q');q.value=(+q.value||0)+a.qty;continue}
         const p=S.products.get(a.pid);box.insertAdjacentHTML('beforeend',itemRow({pid:a.pid,qty:a.qty,price:clientPrice(p,cid)}));have.set(a.pid,box.lastElementChild)}
-      const note=$('#d-note'),extra=[j.note&&'Из заявки: '+j.note,skip.length&&'Не добавлено из заявки (нет в каталоге / пропущено): '+skip.join('; ')].filter(Boolean).join('\n');
+      const note=$('#d-note'),extra=[prep.names.length&&'Из документа: '+prep.names.join(', '),j.note&&'Примечание из заявки: '+j.note,
+        skip.length&&(skip.length>12?`Не добавлено (нет в каталоге / пропущено) ${skip.length} поз., список — кнопка «Excel: нет в каталоге». Первые: `+skip.slice(0,12).join('; '):'Не добавлено (нет в каталоге / пропущено): '+skip.join('; '))].filter(Boolean).join('\n');
       if(extra&&!note.value.includes(extra))note.value=(note.value?note.value+'\n':'')+extra;
-      if(!$('#d-title').value)$('#d-title').value='Заявка '+(j.client||'')+' '+fdate(today());
+      if(!$('#d-title').value)$('#d-title').value=(prep.names.some(n=>!/\.(jpe?g|png|heic|webp)$/i.test(n))?'Спецификация ':'Заявка ')+(j.client||'')+' '+fdate(today());
       recalc();pane.hidden=true;toast(`Добавлено позиций: ${add.length}`+(skip.length?`, не добавлено: ${skip.length} (записаны в заметки)`:'')+' — проверьте количество и цены')};
   };
 }
