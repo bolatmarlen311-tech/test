@@ -144,6 +144,10 @@ fieldset{border:0;padding:0;margin:0;min-width:0;display:grid;gap:12px}
 .note{font-size:13px;color:var(--mute);margin-top:10px}
 dialog.wide{width:min(1040px,calc(100vw - 24px))}
 .prog{display:block;height:6px;background:color-mix(in srgb,var(--slate) 18%,transparent);border-radius:3px;overflow:hidden}.prog i{display:block;height:100%;background:var(--slate)}
+.tbadge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:13px;background:#e8eef2}.tbadge.tok{background:#e3f4e8;color:#1b6b34}.tbadge.tis{background:#e6f0fb;color:#1d4f8a}.tbadge.twa{background:#fff3d6;color:#7a5600}.tbadge.tba{background:#fdecea;color:#a12a1f}.tbadge.tof{background:#eee;color:#666}
+table.kitt{width:100%;border-collapse:collapse;font-size:14px;margin:4px 0}table.kitt td,table.kitt th{border-bottom:1px solid #e3e7ea;padding:5px 6px;text-align:left;vertical-align:top}table.kitt input,table.kitt select{width:100%}table.kitt input[type=checkbox]{width:auto}table.kitt tr.chk{background:#fff8e1}table.kitt tr.miss{background:#fdecea}
+.tchk{display:grid;gap:4px;margin:6px 0}.tchk label,label.chkl{display:flex;flex-direction:row;align-items:center;gap:8px;color:var(--ink,#111);font-size:15px}.tchk input,label.chkl input{width:20px;height:20px;flex:none;margin:0}.trules ol{font-size:14px;margin:6px 0;padding-left:20px}.sigw{position:relative;margin-top:4px}canvas.sig{width:100%;max-width:600px;height:150px;border:1px dashed #9aa5ad;border-radius:8px;background:#fff;display:block}.sigw button{position:absolute;top:6px;left:min(calc(100% - 80px),520px)}
+#tl-kpi .kpi{cursor:pointer;text-align:left;font:inherit;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:inherit}#tl-kpi .kpi+.kpi{border-left:1px solid var(--rule)}#tl-kpi .kpi.on{border-bottom-color:var(--accent,#c4161c)}
 .ocr{border:1px dashed var(--line,#ccc);border-radius:10px;padding:10px;margin:0 0 10px}table.ocrt{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}table.ocrt td,table.ocrt th{border-bottom:1px solid #e3e7ea;padding:5px 6px;text-align:left;vertical-align:top}table.ocrt select{width:100%;min-width:220px}table.ocrt tr.chk{background:#fff8e1}table.ocrt tr.miss{background:#fdecea}
 table.ved tr.ovr td{background:color-mix(in srgb,var(--red) 10%,transparent)}table.ved tr.okr td{background:color-mix(in srgb,#2e8b57 10%,transparent)}
 #m-tabs button{font-size:16px}
@@ -175,6 +179,7 @@ table.ved tr.ovr td{background:color-mix(in srgb,var(--red) 10%,transparent)}tab
       <a href="#delivery">Доставка</a>
       <a href="#montage">Монтаж</a>
       <a href="#tenders">Тендеры</a>
+      <a href="#tools">Инструмент</a>
       <a href="#managers">Сотрудники</a>
       <a href="#assistant">Помощник</a>
     </nav>
@@ -295,6 +300,13 @@ table.ved tr.ovr td{background:color-mix(in srgb,var(--red) 10%,transparent)}tab
   <div id="tt-sum" hidden><div id="tn-sum" class="scroll"></div></div>
 </section>
 
+<section id="v-tools" hidden>
+  <div class="bar"><h2>Инструмент</h2><input id="q-tl" type="search" placeholder="Инструмент, серийный номер, у кого" aria-label="Поиск инструмента"><button id="tl-rules">Как выдавать</button><button class="pri" id="tl-add">Новый инструмент</button></div>
+  <div class="kpis" id="tl-kpi"></div>
+  <div class="scroll" id="tl-list"></div>
+  <p class="note">Инструмент для монтажа труб и фитингов выдаётся клиентам бесплатно на время монтажа — по акту с комплектацией, фото и подписью. При возврате по каждой позиции отмечается состояние и кто возмещает поломку.</p>
+</section>
+
 <section id="v-assistant" hidden>
   <div class="bar"><h2>Помощник</h2><button id="ai-clear">Новый разговор</button></div>
   <div class="chat">
@@ -317,8 +329,8 @@ table.ved tr.ovr td{background:color-mix(in srgb,var(--red) 10%,transparent)}tab
 {
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const COLS=['categories','clients','products','deals','managers','activities','works','crews','objects','acts','work_logs','tenders'];
-const S={categories:new Map,clients:new Map,products:new Map,deals:new Map,managers:new Map,activities:new Map,works:new Map,crews:new Map,objects:new Map,acts:new Map,work_logs:new Map,tenders:new Map};
+const COLS=['categories','clients','products','deals','managers','activities','works','crews','objects','acts','work_logs','tenders','tools','tool_moves'];
+const S={categories:new Map,clients:new Map,products:new Map,deals:new Map,managers:new Map,activities:new Map,works:new Map,crews:new Map,objects:new Map,acts:new Map,work_logs:new Map,tenders:new Map,tools:new Map,tool_moves:new Map};
 const STAGES=[['lead','Новый лид'],['talk','Переговоры'],['invoice','Счёт выставлен'],['paid','Оплачено'],['shipped','Отгружено'],['lost','Отказ']];
 const SN=Object.fromEntries(STAGES);
 const WON=['paid','shipped'],OPEN=['lead','talk','invoice'];
@@ -367,7 +379,9 @@ const FIELDS={categories:['id','name','parentId','sort','docs'],managers:['id','
   objects:['id','title','clientId','address','foremanId','crewId','stage','startDate','endDate','nextStep','nextDate','note','materials','works','estStatus','paid','docs'],
   acts:['id','objectId','no','dateFrom','dateTo','items','total','crewTotal','crewId','status','note','by'],
   work_logs:['id','objectId','wid','qty','date','crewId','note','actId','by'],
-  tenders:['id','direction','title','platform','number','url','customer','customerBin','address','budget','ourPrice','stage','qDeadline','submitDeadline','openDate','resultDate','ownerId','nextStep','nextDate','note','priceType','materials','works','checklist','docs','guarantee','guaranteePaid','guaranteeReturned','contractGuarantee','winner','winnerPrice','lostReason','objectId','terms']};
+  tenders:['id','direction','title','platform','number','url','customer','customerBin','address','budget','ourPrice','stage','qDeadline','submitDeadline','openDate','resultDate','ownerId','nextStep','nextDate','note','priceType','materials','works','checklist','docs','guarantee','guaranteePaid','guaranteeReturned','contractGuarantee','winner','winnerPrice','lostReason','objectId','terms'],
+  tools:['id','name','brand','model','serial','invNo','kit','value','deposit','status','note','photos'],
+  tool_moves:['id','no','toolId','kind','date','dueDate','clientId','objectId','dealId','recipient','phone','address','kit','condition','checks','deposit','photos','sign','issueId','returnedId','statusAfter','damage','claim','claimStatus','note','by']};
 const COSTS=new Map();
 const snake=f=>f.replace(/[A-Z]/g,c=>'_'+c.toLowerCase());
 function toRow(col,o){const r={};for(const f of FIELDS[col]){let v=o[f];if(v===undefined){if(col!=='products')continue;v=PNUM.includes(f)?0:f==='related'||f==='docs'?[]:null}if(col==='products'&&PNUM.includes(f))v=+v||0;if(v===''&&(/Id$/.test(f)||/date$/i.test(f)||f==='created'))v=null;r[snake(f)]=v}return r}
@@ -376,6 +390,8 @@ function fromRow(col,r){const o={};for(const f of FIELDS[col]){const v=r[snake(f
   if(col==='objects'){o.materials=o.materials||[];o.works=o.works||[];o.docs=o.docs||[];o.paid=+o.paid||0;o.estVersion=+r.est_version||1;o.estHistory=r.est_history||[];o.createdAt=r.created_at||'';for(const k of['nextStep','nextDate','startDate','endDate','address','note'])o[k]=o[k]||''}
   if(col==='acts'){o.no=+o.no||0;o.total=+o.total||0;o.crewTotal=+o.crewTotal||0;o.items=o.items||[];o.createdAt=r.created_at||''}
   if(col==='work_logs')o.qty=+o.qty||0;
+  if(col==='tools'){o.kit=o.kit||[];o.photos=o.photos||[];o.deposit=+o.deposit||0;o.value=+o.value||0}
+  if(col==='tool_moves'){o.no=+o.no||0;o.kit=o.kit||[];o.damage=o.damage||[];o.photos=o.photos||[];o.checks=o.checks||{};o.claim=+o.claim||0;o.deposit=+o.deposit||0;o.claimStatus=o.claimStatus||'none';o.dueDate=o.dueDate||''}
   if(col==='tenders'){for(const k of['budget','ourPrice','guarantee','contractGuarantee','winnerPrice'])o[k]=+o[k]||0;for(const k of['materials','works','checklist','docs'])o[k]=o[k]||[];for(const k of['nextStep','nextDate','resultDate','platform','note','terms'])o[k]=o[k]||'';o.createdAt=r.created_at||''}
   return o}
 const fail=(what,e)=>{if(e)toast(what+': '+(e.message||e))};
@@ -403,11 +419,11 @@ const DEPT={sales:'Продажи',head:'Руководство продаж',wa
 const isSales=()=>['admin','head','manager'].includes(ROLE);
 const canPrice=()=>['admin','head'].includes(ROLE);
 const canCatalog=()=>['admin','head','warehouse'].includes(ROLE);
-const ALLV=['overview','today','pipeline','clients','products','warehouse','delivery','montage','tenders','managers','assistant'];
-const ROLE_VIEWS={admin:ALLV,head:ALLV,manager:['today','overview','pipeline','clients','products','warehouse','delivery','assistant'],
-  warehouse:['warehouse','delivery','products','assistant'],loader:['warehouse','products','assistant'],logistics:['delivery','warehouse','products','clients','assistant'],
-  mhead:['montage','tenders','today','clients','products','warehouse','delivery','managers','assistant'],estimator:['montage','tenders','today','products','clients','assistant'],
-  tender_head:['tenders','today','products','managers','assistant'],tender:['tenders','today','products','assistant'],foreman:['montage','today','products','delivery','assistant']};
+const ALLV=['overview','today','pipeline','clients','products','warehouse','delivery','montage','tenders','tools','managers','assistant'];
+const ROLE_VIEWS={admin:ALLV,head:ALLV,manager:['today','overview','pipeline','clients','products','warehouse','delivery','tools','assistant'],
+  warehouse:['warehouse','delivery','tools','products','assistant'],loader:['warehouse','products','assistant'],logistics:['delivery','warehouse','tools','products','clients','assistant'],
+  mhead:['montage','tenders','today','clients','products','warehouse','delivery','tools','managers','assistant'],estimator:['montage','tenders','today','products','clients','assistant'],
+  tender_head:['tenders','today','products','managers','assistant'],tender:['tenders','today','products','assistant'],foreman:['montage','today','products','delivery','tools','assistant']};
 const myViews=()=>ROLE_VIEWS[ROLE]||['products'];
 const USERS=new Map();
 const later=()=>{clearTimeout(rT);rT=setTimeout(render,60)};
@@ -508,7 +524,7 @@ function applyRole(){
 addEventListener('hashchange',route);route();
 
 /* ---------- render ---------- */
-function render(){RES=reserved();rToday();rMgrFilter();rOverview();rBoard();rClients();rCats();rProducts();rManagers();rWarehouse();rDelivery();rMontage();rTenders()}
+function render(){RES=reserved();rToday();rMgrFilter();rOverview();rBoard();rClients();rCats();rProducts();rManagers();rWarehouse();rDelivery();rMontage();rTenders();rTools()}
 let mgrKey='';
 function rMgrFilter(){
   const el=$('#f-mgr'),k=sorted('managers').map(m=>m.id+m.name).join('|');
@@ -1547,6 +1563,7 @@ function rTodayMontage(){
   const note=ROLE==='foreman'&&!myMid()?'<p class="note">Ваша почта не привязана к сотруднику — показаны все объекты. Попросите руководителя указать вашу почту в разделе «Сотрудники».</p>':'';
   $('#t-list').innerHTML=note+(hs.length?hs.map(hintRow).join(''):'<div class="muted">Срочных задач по объектам нет.</div>');
   const th=tHints();if(th.length)$('#t-list').insertAdjacentHTML('beforeend','<h3 style="margin:14px 0 2px">Тендеры</h3>'+th.map(tHintRow).join(''));
+  if(['mhead','foreman'].includes(ROLE)){const xh=toolHints(ROLE==='mhead'?'':myMid());if(xh.length)$('#t-list').insertAdjacentHTML('beforeend','<h3 style="margin:14px 0 2px">Инструмент на объектах</h3>'+xh.map(tlHintRow).join(''))}
 }
 const hintRow=h=>`<div class="hint p${h.p}"><span class="lb">${h.lb}</span><span class="tx">${h.tx}</span>${h.obj?`<button class="sm" data-obj="${esc(h.obj)}">Открыть</button>`:'<span></span>'}</div>`;
 
@@ -1755,6 +1772,272 @@ $('#tn-add').onclick=()=>editTender('');
 $('#q-tn').addEventListener('input',rTenders);$('#f-tdir').addEventListener('change',rTenders);
 document.addEventListener('click',e=>{if(e.target.closest('#dlg'))return;const b=e.target.closest('[data-tn]');if(b)editTender(b.dataset.tn)});
 
+/* ---------- tools lent to customers' sites: issue and return acts ---------- */
+const TSTAT={available:['На складе','tok'],issued:['Выдан','tis'],repair:['В ремонте','twa'],lost:['Утерян','tba'],written_off:['Списан','tof']};
+const tBadge=s=>{const x=TSTAT[s]||[s,''];return `<span class="tbadge ${x[1]}">${esc(x[0])}</span>`};
+const TCAUSE=[['ok','Исправно'],['wear','Естественный износ'],['factory','Заводской дефект (гарантия)'],['misuse','Сломано по вине получателя'],['lost','Утеряно / не вернули'],['diag','Нужна диагностика сервиса']],TCN=Object.fromEntries(TCAUSE);
+const TPAY=[['','—'],['us','Мы (за свой счёт)'],['warranty','Гарантия завода'],['client','Получатель']],TPN=Object.fromEntries(TPAY);
+const TPAYDEF={ok:'',wear:'us',factory:'warranty',misuse:'client',lost:'client',diag:''};
+const TCLAIM={none:'—',billed:'Выставлено, не оплачено',paid:'Оплачено',waived:'Прощено',deposit:'Удержано из залога'};
+const TKIND={issue:'Выдача',return:'Возврат',repair_out:'В ремонт',repair_in:'Из ремонта'};
+const TCOND=['Новый','Хорошее','Б/у, следы работы','Есть замечания (см. примечание)'];
+const TCHK_OUT=[['works','Инструмент включается, расширяет / опрессовывает без сбоев'],['charged','Аккумуляторы заряжены'],['heads','Насадки подходят по диаметрам и проверены на инструменте'],['taught','Получатель проинструктирован: как работать, с какими трубами, как ухаживать']];
+const TCHK_IN=[['works','Включается и работает'],['charge','Аккумуляторы заряжаются и держат заряд'],['clean','Комплект чистый, в кейсе']];
+const TKITS={
+  'Milwaukee M18 расширитель':[['Инструмент (корпус) M18',1],['Кейс',1],['Аккумулятор M18',2],['Зарядное устройство M12–M18',1],['Расширительная головка 16',1],['Расширительная головка 20',1],['Расширительная головка 25',1],['Расширительная головка 32',1]],
+  'Milwaukee M12 расширитель':[['Инструмент (корпус) M12',1],['Кейс',1],['Аккумулятор M12',2],['Зарядное устройство M12',1],['Расширительная головка 16',1],['Расширительная головка 20',1],['Расширительная головка 25',1]],
+  'Пресс-инструмент аккумуляторный':[['Инструмент (корпус)',1],['Кейс',1],['Аккумулятор',2],['Зарядное устройство',1],['Пресс-клещи 16',1],['Пресс-клещи 20',1],['Пресс-клещи 26',1],['Пресс-клещи 32',1]],
+  'Ручной набор (ножницы, калибратор)':[['Ножницы для труб',1],['Калибратор',1],['Кейс / сумка',1]]};
+// printed in every issue act and shown before signing
+const TRULES=[
+  'Инструмент передаётся бесплатно во временное пользование на время монтажа приобретённых у нас труб и фитингов, до даты возврата, указанной в акте.',
+  'Получатель при передаче проверил комплектность и работу инструмента. Отметки о проверке и фото в акте — основание для приёма обратно.',
+  'Использовать только по назначению, с подходящими по диаметру насадками и нашими трубами; не разбирать, не ремонтировать самостоятельно, беречь от падений, воды, грязи и перегрева.',
+  'Разряд аккумулятора — не поломка. Износ насадок и снижение ёмкости аккумуляторов при нормальной работе — за счёт передающей стороны.',
+  'Заводской дефект устраняется по гарантии производителя; по возможности на время ремонта даётся замена.',
+  'Поломка по вине получателя (удар, падение, попадание воды, перегрузка, чужие насадки, вскрытие) возмещается получателем: по счёту сервисного центра или по стоимости детали из таблицы комплектности.',
+  'Утеря, кража или некомплект возмещаются по стоимости из таблицы комплектности.',
+  'При поломке на объекте — сразу прекратить работу, сообщить менеджеру и вернуть инструмент. Причину поломки при споре определяет сервисный центр по диагностике.',
+  'При просрочке возврата передающая сторона вправе забрать инструмент с объекта; залог (если внесён) удерживается в счёт возмещения.'];
+const calDays=iso=>iso?Math.round((Date.parse(String(iso).slice(0,10))-Date.parse(today()))/864e5):1e9;
+// what the recipient still owes: the whole claim, or what the deposit did not cover
+const owed=m=>m.kind!=='return'?0:m.claimStatus==='billed'?(+m.claim||0):m.claimStatus==='deposit'?Math.max(0,(+m.claim||0)-(+m.deposit||0)):0;
+const canToolCat=()=>['admin','head','warehouse'].includes(ROLE);
+const canToolMove=()=>['admin','head','warehouse','manager','mhead','foreman'].includes(ROLE);
+const openIssue=tid=>sorted('tool_moves').find(m=>m.toolId===tid&&m.kind==='issue'&&!m.returnedId);
+const toolMoves=tid=>sorted('tool_moves').filter(m=>m.toolId===tid).sort((a,b)=>(+b.no||0)-(+a.no||0));
+const kitSum=k=>(k||[]).map(i=>`${i.name}${+i.qty>1?' ×'+num(i.qty):''}`).join(', ');
+const kitValue=k=>(k||[]).reduce((s,i)=>s+(+i.price||0)*(+i.qty||0),0);
+const holder=m=>m?[m.recipient,m.clientId&&cname(m.clientId),m.objectId&&S.objects.get(m.objectId)?.title].filter(Boolean).join(' · '):'';
+function sigPad(c){const x=c.getContext('2d');let on=false,used=false;x.lineWidth=2.4;x.lineCap='round';x.lineJoin='round';x.strokeStyle='#111';c.style.touchAction='none';
+  const pt=e=>{const r=c.getBoundingClientRect();return[(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]};
+  c.onpointerdown=e=>{on=true;used=true;c.setPointerCapture?.(e.pointerId);const[a,b]=pt(e);x.beginPath();x.moveTo(a,b);x.lineTo(a+0.1,b+0.1);x.stroke()};
+  c.onpointermove=e=>{if(!on)return;const[a,b]=pt(e);x.lineTo(a,b);x.stroke()};c.onpointerup=c.onpointercancel=()=>{on=false};
+  return{used:()=>used,clear:()=>{x.clearRect(0,0,c.width,c.height);used=false},blob:()=>new Promise(ok=>c.toBlob(ok,'image/png'))}}
+const sigHtml=(id,label)=>`<div><b>${label}</b> <span class="muted">— распишитесь пальцем или мышкой</span><div class="sigw"><canvas id="${id}" width="600" height="180" class="sig"></canvas><button type="button" class="ghost sm" data-sigclr="${id}">Стереть</button></div></div>`;
+async function uploadShots(mid,input){const out=[];let n=0;for(const f of [...(input?.files||[])].slice(0,8)){try{const b=await (await fetch(await shrink(f,1400))).blob();const p=await upload(`tools/${mid}/foto-${++n}.jpg`,b);if(p)out.push(p)}catch(e){toast(e.message)}}return out}
+async function insertMove(m,pad,shots){
+  if(shots)m.photos=await uploadShots(m.id,shots);
+  if(pad?.used()){const p=await upload(`tools/${m.id}/podpis.png`,await pad.blob());if(p)m.sign=p}
+  const {data,error}=await sb.from('tool_moves').insert(toRow('tool_moves',m)).select().single();
+  if(error){fail('Акт не сохранён',error);return null}
+  const nm=fromRow('tool_moves',data);S.tool_moves.set(nm.id,nm);
+  const {data:t}=await sb.from('tools').select('*').eq('id',m.toolId).single();if(t)S.tools.set(t.id,fromRow('tools',t));
+  if(m.issueId){const i=S.tool_moves.get(m.issueId);if(i)i.returnedId=nm.id}
+  render();return nm}
+let tlFilter='';
+function rTools(){
+  if(!$('#v-tools'))return;
+  const T=today(),q=($('#q-tl').value||'').toLowerCase(),all=sorted('tools').sort((a,b)=>a.name.localeCompare(b.name,'ru'));
+  $('#tl-add').hidden=!canToolCat();
+  const open=all.map(t=>[t,t.status==='issued'?openIssue(t.id):null]);
+  const late=open.filter(([t,m])=>m&&m.dueDate&&m.dueDate<T).length,claims=sorted('tool_moves').filter(m=>owed(m)>0);
+  const k=[['На складе',all.filter(t=>t.status==='available').length,'available'],['Выдано',all.filter(t=>t.status==='issued').length,'issued'],['Просрочен возврат',late,'late',true],['В ремонте',all.filter(t=>t.status==='repair').length,'repair',true],['Утеряно',all.filter(t=>t.status==='lost').length,'lost',true],['Возмещение не оплачено',money(claims.reduce((s,m)=>s+owed(m),0)),'claim',claims.length>0]];
+  $('#tl-kpi').innerHTML=k.map(([l,v,f,hot])=>`<button type="button" class="kpi${hot&&v&&v!=='0 ₸'?' hot':''}${tlFilter===f?' on':''}" data-tlf="${f}"><span>${l}</span><b>${v}</b></button>`).join('');
+  let rows=open.filter(([t,m])=>!q||[t.name,t.brand,t.model,t.serial,t.invNo,holder(m)].join(' ').toLowerCase().includes(q));
+  if(tlFilter==='late')rows=rows.filter(([t,m])=>m&&m.dueDate&&m.dueDate<T);
+  else if(tlFilter==='claim'){const ids=new Set(claims.map(m=>m.toolId));rows=rows.filter(([t])=>ids.has(t.id))}
+  else if(tlFilter)rows=rows.filter(([t])=>t.status===tlFilter);
+  const mv=canToolMove(),wh=canToolCat();
+  $('#tl-list').innerHTML=rows.length?`<table><thead><tr><th>Инструмент</th><th>Комплект</th><th>Статус</th><th>У кого</th><th>Вернуть до</th><th></th></tr></thead><tbody>${rows.map(([t,m])=>{
+    const lt=m&&m.dueDate&&m.dueDate<T,d=m?.dueDate?calDays(m.dueDate):null,cl=claims.filter(c=>c.toolId===t.id);
+    return `<tr><td><b>${esc(t.name)}</b>${[t.serial&&'S/N '+t.serial,t.invNo&&'инв. '+t.invNo].filter(Boolean).length?`<div class="muted">${esc([t.serial&&'S/N '+t.serial,t.invNo&&'инв. '+t.invNo].filter(Boolean).join(' · '))}</div>`:''}</td>
+    <td class="muted" style="max-width:300px">${esc(kitSum(t.kit))}${!kitValue(t.kit)?'<div class="warn" style="margin:2px 0 0">не указана стоимость комплекта</div>':''}</td>
+    <td>${tBadge(t.status)}${cl.length?`<div class="warn" style="margin:2px 0 0">долг ${money(cl.reduce((s,c)=>s+owed(c),0))}</div>`:''}</td>
+    <td>${m?esc(holder(m))+(m.phone?`<div class="muted">${esc(m.phone)}</div>`:''):'<span class="muted">—</span>'}</td>
+    <td class="${lt?'low':''}">${m?.dueDate?esc(fdate(m.dueDate))+(lt?`<div>просрочка ${-d} дн.</div>`:d<=1?'<div class="muted">'+(d?'завтра':'сегодня')+'</div>':''):'—'}</td>
+    <td style="white-space:nowrap">${mv&&t.status==='available'?`<button class="sm pri" data-tla="issue:${esc(t.id)}">Выдать</button> `:''}${mv&&t.status==='issued'?`<button class="sm pri" data-tla="ret:${esc(t.id)}">Принять</button> `:''}${wh&&t.status==='available'?`<button class="sm" data-tla="rep:${esc(t.id)}">В ремонт</button> `:''}${wh&&t.status==='repair'?`<button class="sm pri" data-tla="repin:${esc(t.id)}">Из ремонта</button> `:''}<button class="sm" data-tla="hist:${esc(t.id)}">История</button>${wh?` <button class="sm ghost" data-tla="edit:${esc(t.id)}" aria-label="Изменить">✎</button>`:''}</td></tr>`}).join('')}</tbody></table>`
+    :`<div class="muted" style="padding:14px">${all.length?'Ничего не найдено.':'Инструмента пока нет.'+(canToolCat()?' Нажмите «Новый инструмент» и выберите шаблон комплектации.':'')}</div>`;
+}
+function kitEditor(kit){return `<table class="kitt"><thead><tr><th>Позиция комплекта</th><th class="n">Кол-во</th><th class="n">Стоимость ед. при утере / поломке, ₸</th><th></th></tr></thead><tbody id="k-rows">${(kit.length?kit:[{name:'',qty:1,price:0}]).map(kitRow).join('')}</tbody></table><button type="button" class="sm" id="k-add">+ Позиция комплекта</button>`}
+const kitRow=i=>`<tr><td><input class="k-n" value="${esc(i.name||'')}" placeholder="Аккумулятор M18 5 Ач"></td><td class="n"><input class="k-q" type="number" min="0" step="1" value="${esc(i.qty??1)}" style="width:70px"></td><td class="n"><input class="k-p" type="number" min="0" step="any" value="${esc(i.price||'')}" style="width:140px"></td><td><button type="button" class="ghost sm k-x" aria-label="Убрать">✕</button></td></tr>`;
+function editTool(id){
+  const t=S.tools.get(id)||{name:'',kit:[],status:'available',photos:[],value:0,deposit:0},used=id&&toolMoves(id).length;
+  open(`<h2>${id?'Инструмент':'Новый инструмент'}</h2>
+  ${id?'':`<p class="muted" style="margin:0">Шаблон комплектации: ${Object.keys(TKITS).map(k=>`<button type="button" class="sm" data-tkit="${esc(k)}">${esc(k)}</button>`).join(' ')}</p>`}
+  <div class="f2">${field('k-name','Название',t.name,'text','required placeholder="Milwaukee M18 расширитель №1"')}${field('k-brand','Бренд',t.brand||'')}${field('k-model','Модель',t.model||'')}${field('k-serial','Серийный номер',t.serial||'')}${field('k-inv','Инвентарный номер / наклейка',t.invNo||'')}${field('k-dep','Залог при выдаче, ₸ (0 — без залога)',t.deposit||'','number','min="0" step="any"')}</div>
+  <div><h3 style="margin:8px 0">Комплектация</h3><p class="muted" style="margin:0 0 6px">Каждая позиция проверяется при выдаче и возврате. Стоимость — сколько возмещает получатель при утере или поломке по его вине.</p>${kitEditor(t.kit||[])}<p id="k-sum" class="muted"></p></div>
+  <label>Примечание<textarea id="k-note">${esc(t.note||'')}</textarea></label>
+  ${id&&['admin','head'].includes(ROLE)?`<label>Статус (вручную — только руководитель)<select id="k-st">${Object.entries(TSTAT).map(([k,v])=>`<option value="${k}" ${k===t.status?'selected':''}>${v[0]}</option>`).join('')}</select></label>`:''}
+  ${foot(!!id&&['admin','head'].includes(ROLE)&&!used)}`,()=>{
+    const kit=readKit();if(!val('k-name')){toast('Укажите название');return false}if(!kit.length){toast('Добавьте комплектацию');return false}
+    const nt={...t,id:t.id||uid(),name:val('k-name'),brand:val('k-brand'),model:val('k-model'),serial:val('k-serial'),invNo:val('k-inv'),deposit:+val('k-dep')||0,kit,value:kitValue(kit),note:val('k-note'),status:$('#k-st')?$('#k-st').value:t.status};
+    save('tools',nt);toast(id?'Сохранено':'Инструмент добавлен')},id&&!used?()=>delWithUndo('tools',t,'Инструмент'):null);
+  const rows=$('#k-rows'),sum=()=>{$('#k-sum').textContent='Стоимость комплекта: '+money(kitValue(readKit()))};
+  const readKit=()=>[...rows.querySelectorAll('tr')].map(r=>({name:r.querySelector('.k-n').value.trim(),qty:+r.querySelector('.k-q').value||0,price:+r.querySelector('.k-p').value||0})).filter(i=>i.name&&i.qty);
+  $('#k-add').onclick=()=>{rows.insertAdjacentHTML('beforeend',kitRow({qty:1}));rows.lastElementChild.querySelector('.k-n').focus()};
+  rows.addEventListener('click',e=>{if(e.target.closest('.k-x')){e.target.closest('tr').remove();sum()}});rows.addEventListener('input',sum);
+  frm.querySelectorAll('[data-tkit]').forEach(b=>b.onclick=()=>{const k=b.dataset.tkit;rows.innerHTML=TKITS[k].map(([name,qty])=>kitRow({name,qty,price:0})).join('');if(!val('k-name'))$('#k-name').value=k;if(/Milwaukee/.test(k)&&!val('k-brand'))$('#k-brand').value='Milwaukee';sum();toast('Впишите стоимость каждой позиции — она нужна для возмещения')});
+  sum();
+}
+function issueTool(tid){
+  const t=S.tools.get(tid);if(!t)return;
+  const cl=sorted('clients').sort((a,b)=>(a.company||a.name).localeCompare(b.company||b.name,'ru')),objs=sorted('objects').filter(o=>!['done','closed'].includes(o.stage));
+  open(`<h2>Выдача инструмента: ${esc(t.name)}</h2>
+  <div class="f2"><label>Клиент<select id="ti-c"><option value="">— выберите —</option>${cl.map(c=>`<option value="${esc(c.id)}">${esc(c.company||c.name)}</option>`).join('')}</select></label>
+  <label>Сделка (под какую продажу)<select id="ti-d"><option value="">— без сделки —</option></select></label>
+  <label>Объект монтажа<select id="ti-o"><option value="">— не наш объект —</option>${objs.map(o=>`<option value="${esc(o.id)}">${esc(o.title)}</option>`).join('')}</select></label>
+  ${field('ti-r','Кому выдаём (ФИО получателя)','','text','required placeholder="Бригадир Ержан Касымов"')}${field('ti-ph','Телефон получателя','','tel')}${field('ti-a','Адрес объекта','')}
+  ${field('ti-date','Дата выдачи',today(),'date')}<label>Вернуть до<input id="ti-due" type="date" value="${addDays(14)}"><span class="quick">${[7,14,30].map(n=>`<button type="button" class="ghost sm" data-tdue="${n}">${n} дн.</button>`).join('')}</span></label>${field('ti-dep','Залог, ₸',t.deposit||0,'number','min="0" step="any"')}</div>
+  <div><h3 style="margin:8px 0">Комплектация — проверьте вместе с получателем</h3><table class="kitt"><thead><tr><th>Позиция</th><th class="n">Кол-во</th><th class="n">Стоимость</th><th>Есть, исправно</th><th>Замечание</th></tr></thead><tbody>${(t.kit||[]).map((i,n)=>`<tr data-ki="${n}"><td>${esc(i.name)}</td><td class="n">${num(i.qty)}</td><td class="n">${i.price?money(i.price):'<span class="warn">не указана</span>'}</td><td><input type="checkbox" class="ki-ok" checked aria-label="Есть"></td><td><input class="ki-note" placeholder="царапина, скол…"></td></tr>`).join('')}</tbody></table></div>
+  <div class="tchk">${TCHK_OUT.map(([k,l])=>`<label><input type="checkbox" class="ti-chk" data-k="${k}"> ${l}</label>`).join('')}</div>
+  <div class="f2"><label>Состояние при выдаче<select id="ti-cond">${TCOND.map(c=>`<option>${c}</option>`).join('')}</select></label><label>Фото комплекта при выдаче (обязательно для спорных случаев)<input id="ti-f" type="file" accept="image/*" multiple></label></div>
+  <label>Примечание<textarea id="ti-note"></textarea></label>
+  <details class="trules" open><summary><b>Условия пользования</b> (печатаются в акте)</summary><ol>${TRULES.map(r=>`<li>${esc(r)}</li>`).join('')}</ol></details>
+  <label class="chkl"><input type="checkbox" id="ti-agree"> Получатель ознакомлен с условиями и согласен</label>
+  ${sigHtml('ti-sig','Подпись получателя')}
+  <div class="dfoot"><button type="button" id="f-cancel">Отмена</button><button class="pri" type="button" id="ti-go">Выдать и распечатать акт</button></div>`,null,null);
+  dlg.classList.add('wide');
+  const pad=sigPad($('#ti-sig'));bindSigClr({['ti-sig']:pad});
+  const fillDeals=()=>{const c=$('#ti-c').value,ds=sorted('deals').filter(d=>d.clientId===c&&d.stage!=='lost').sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+    $('#ti-d').innerHTML='<option value="">— без сделки —</option>'+ds.map(d=>`<option value="${esc(d.id)}">${esc(d.title||'Сделка')} · ${esc(SN[d.stage])}</option>`).join('');
+    const cc=S.clients.get(c);if(cc&&!val('ti-r'))$('#ti-r').value=cc.name||'';if(cc?.phone&&!val('ti-ph'))$('#ti-ph').value=cc.phone;if(cc?.address&&!val('ti-a'))$('#ti-a').value=cc.address};
+  $('#ti-c').addEventListener('change',fillDeals);
+  $('#ti-o').addEventListener('change',()=>{const o=S.objects.get($('#ti-o').value);if(o){if(o.clientId&&!$('#ti-c').value){$('#ti-c').value=o.clientId;fillDeals()}if(o.address)$('#ti-a').value=o.address}});
+  frm.querySelectorAll('[data-tdue]').forEach(b=>b.onclick=()=>{$('#ti-due').value=ymd(new Date(Date.parse(val('ti-date')||today())+(+b.dataset.tdue)*864e5))});
+  $('#ti-go').onclick=async()=>{
+    if(!val('ti-r')){toast('Укажите, кому выдаётся инструмент');$('#ti-r').focus();return}
+    if(!val('ti-due')){toast('Укажите дату возврата');return}
+    const miss=[...frm.querySelectorAll('.ti-chk')].filter(c=>!c.checked);
+    if(miss.length&&!confirm('Не отмечены проверки:\n'+miss.map(c=>'— '+TCHK_OUT.find(x=>x[0]===c.dataset.k)[1]).join('\n')+'\n\nВсё равно выдать?'))return;
+    if(!$('#ti-agree').checked){toast('Отметьте, что получатель ознакомлен с условиями');return}
+    if(!pad.used()&&!confirm('Получатель не расписался на экране. Выдать без подписи (подпишет на бумаге)?'))return;
+    if(!$('#ti-f').files.length&&!confirm('Нет фото комплекта. Без фото сложно доказать состояние при выдаче. Продолжить?'))return;
+    const kit=(t.kit||[]).map((i,n)=>{const r=frm.querySelector(`tr[data-ki="${n}"]`);return{...i,ok:r.querySelector('.ki-ok').checked,note:r.querySelector('.ki-note').value.trim()}});
+    const b=$('#ti-go');b.disabled=true;b.textContent='Сохраняю акт…';
+    const m={id:uid(),toolId:t.id,kind:'issue',date:val('ti-date')||today(),dueDate:val('ti-due'),clientId:$('#ti-c').value,dealId:$('#ti-d').value,objectId:$('#ti-o').value,recipient:val('ti-r'),phone:val('ti-ph'),address:val('ti-a'),deposit:+val('ti-dep')||0,kit,
+      checks:Object.fromEntries([...frm.querySelectorAll('.ti-chk')].map(c=>[c.dataset.k,c.checked])),condition:$('#ti-cond').value,note:val('ti-note'),photos:[],damage:[],claim:0,claimStatus:'none'};
+    const nm=await insertMove(m,pad,$('#ti-f'));if(!nm){b.disabled=false;b.textContent='Выдать и распечатать акт';return}
+    dlg.close();toast(`Выдано по акту № ${nm.no}`);printToolAct(nm)};
+}
+function bindSigClr(pads){frm.querySelectorAll('[data-sigclr]').forEach(b=>b.onclick=()=>pads[b.dataset.sigclr]?.clear())}
+function returnTool(tid){
+  const t=S.tools.get(tid),i=openIssue(tid);if(!t||!i){toast('Не найден акт выдачи');return}
+  const late=i.dueDate&&i.dueDate<today()?-calDays(i.dueDate):0,boss=['admin','head'].includes(ROLE);
+  open(`<h2>Приём инструмента: ${esc(t.name)}</h2>
+  <p class="muted" style="margin:0">По акту выдачи № ${i.no} от ${esc(fdate(i.date))}: <b>${esc(holder(i))}</b>${i.deposit?` · залог ${money(i.deposit)}`:''} · вернуть до ${esc(fdate(i.dueDate))}${late?` — <span class="low">просрочка ${late} дн.</span>`:''}</p>
+  <div><h3 style="margin:8px 0">Проверьте каждую позицию</h3><table class="kitt"><thead><tr><th>Позиция</th><th class="n">Выдано</th><th class="n">Вернули</th><th>Состояние</th><th>Кто возмещает</th><th class="n">Сумма, ₸</th><th>Замечание</th></tr></thead><tbody>${(i.kit||[]).map((k,n)=>`<tr data-ri="${n}"><td>${esc(k.name)}${k.note?`<div class="muted">при выдаче: ${esc(k.note)}</div>`:''}${k.ok===false?'<div class="muted">при выдаче отсутствовало</div>':''}</td><td class="n">${num(k.qty)}</td><td class="n"><input class="ri-q" type="number" min="0" step="1" value="${k.ok===false?0:esc(k.qty)}" style="width:64px"></td>
+    <td><select class="ri-c">${TCAUSE.map(([c,l])=>`<option value="${c}">${l}</option>`).join('')}</select></td><td><select class="ri-p">${TPAY.map(([c,l])=>`<option value="${c}">${l}</option>`).join('')}</select></td><td class="n"><input class="ri-a" type="number" min="0" step="any" value="0" style="width:110px"></td><td><input class="ri-n" placeholder="что именно"></td></tr>`).join('')}</tbody></table>
+  <p class="note" style="margin:6px 0 0">Сломалось по вине получателя — по умолчанию ставится стоимость позиции; если ремонт дешевле, впишите сумму по счёту сервиса. Если причина неясна, выберите «Нужна диагностика сервиса»: инструмент уйдёт в ремонт, а сумму руководитель впишет после диагностики.</p></div>
+  <div class="tchk">${TCHK_IN.map(([k,l])=>`<label><input type="checkbox" class="tr-chk" data-k="${k}" checked> ${l}</label>`).join('')}</div>
+  <div class="f2"><label>Состояние при возврате<select id="tr-cond">${TCOND.map(c=>`<option>${c}</option>`).join('')}</select></label>
+  <label>Куда инструмент после приёма<select id="tr-st"><option value="available">На склад — можно выдавать</option><option value="repair">В ремонт / на диагностику</option><option value="lost">Утерян</option>${boss?'<option value="written_off">Списать</option>':''}</select></label>
+  ${field('tr-date','Дата возврата',today(),'date')}<label>Фото при возврате<input id="tr-f" type="file" accept="image/*" multiple></label></div>
+  <div id="tr-claim" class="panel" style="margin:0"></div>
+  <label>Примечание<textarea id="tr-note">${late?'Возврат с просрочкой '+late+' дн.':''}</textarea></label>
+  ${sigHtml('tr-sig','Подпись сдающего')}
+  <div class="dfoot"><button type="button" id="f-cancel">Отмена</button><button class="pri" type="button" id="tr-go">Принять и распечатать акт</button></div>`,null,null);
+  dlg.classList.add('wide');
+  const pad=sigPad($('#tr-sig'));bindSigClr({['tr-sig']:pad});
+  const rows=[...frm.querySelectorAll('tr[data-ri]')];let stTouched=false;
+  const read=()=>rows.map(r=>{const k=i.kit[+r.dataset.ri];return{item:k.name,qty:+k.qty||0,back:+r.querySelector('.ri-q').value||0,kind:r.querySelector('.ri-c').value,payer:r.querySelector('.ri-p').value,amount:+r.querySelector('.ri-a').value||0,note:r.querySelector('.ri-n').value.trim(),price:+k.price||0,was:k.ok!==false}});
+  const upd=()=>{const L=read(),claim=L.filter(l=>l.payer==='client').reduce((s,l)=>s+l.amount,0);
+    rows.forEach((r,n)=>r.className=L[n].kind==='ok'?'':['misuse','lost'].includes(L[n].kind)?'miss':'chk');
+    if(!stTouched){const body=L[0];$('#tr-st').value=body&&body.kind==='lost'&&!body.back?'lost':L.some(l=>['misuse','factory','diag'].includes(l.kind))?'repair':'available'}
+    const dep=+i.deposit||0;
+    $('#tr-claim').innerHTML=claim?`<b>К возмещению получателем: ${money(claim)}</b>${dep?`<label class="chkl" style="margin-top:6px"><input type="checkbox" id="tr-dep" checked> Удержать из залога ${money(dep)}${claim>dep?` (доплатить ${money(claim-dep)})`:` (вернуть ${money(dep-claim)})`}</label>`:'<div class="muted">Сумма попадёт в «Возмещение не оплачено», пока её не отметят оплаченной.</div>'}`
+      :L.some(l=>l.kind==='diag')?'<span class="muted">Сумма будет указана после диагностики сервиса.</span>':`<span class="muted">Возмещения нет.${dep?` Верните залог ${money(dep)}.`:''}</span>`;
+    $('#tr-claim').hidden=false};
+  rows.forEach(r=>{const k=i.kit[+r.dataset.ri];
+    r.querySelector('.ri-c').addEventListener('change',e=>{const c=e.target.value,q=+r.querySelector('.ri-q').value||0;r.querySelector('.ri-p').value=TPAYDEF[c];
+      r.querySelector('.ri-a').value=c==='misuse'?(+k.price||0)*Math.max(1,q):c==='lost'?(+k.price||0)*Math.max(1,(+k.qty||0)-q):0;upd()});
+    r.querySelector('.ri-q').addEventListener('input',e=>{const q=+e.target.value||0,c=r.querySelector('.ri-c');if(q<(+k.qty||0)&&k.ok!==false&&c.value==='ok'){c.value='lost';c.dispatchEvent(new Event('change'))}else upd()});
+    r.querySelector('.ri-p').addEventListener('change',upd);r.querySelector('.ri-a').addEventListener('input',upd)});
+  $('#tr-st').addEventListener('change',()=>{stTouched=true});
+  upd();
+  $('#tr-go').onclick=async()=>{const L=read();
+    const bad=L.filter(l=>l.was&&l.back<l.qty&&l.kind!=='lost');if(bad.length){toast('Вернули меньше, чем выдали: отметьте «Утеряно» у '+bad.map(l=>l.item).join(', '));return}
+    if(L.some(l=>l.kind!=='ok'&&!l.note)&&!confirm('У позиций с поломкой нет описания. Продолжить без него?'))return;
+    const off=[...frm.querySelectorAll('.tr-chk')].filter(c=>!c.checked);
+    if(off.length&&L.every(l=>l.kind==='ok')&&!confirm('Есть неотмеченные проверки, но все позиции «Исправно». Точно всё в порядке?'))return;
+    const claim=L.filter(l=>l.payer==='client').reduce((s,l)=>s+l.amount,0);
+    const b=$('#tr-go');b.disabled=true;b.textContent='Сохраняю акт…';
+    const m={id:uid(),toolId:t.id,kind:'return',issueId:i.id,date:val('tr-date')||today(),clientId:i.clientId,dealId:i.dealId,objectId:i.objectId,recipient:i.recipient,phone:i.phone,address:i.address,deposit:+i.deposit||0,
+      kit:L.map(l=>({name:l.item,qty:l.qty,back:l.back,state:l.kind,note:l.note})),damage:L.filter(l=>l.kind!=='ok').map(l=>({item:l.item,kind:l.kind,payer:l.payer,amount:l.amount,note:l.note})),claim,claimStatus:claim?($('#tr-dep')?.checked?'deposit':'billed'):'none',
+      checks:Object.fromEntries([...frm.querySelectorAll('.tr-chk')].map(c=>[c.dataset.k,c.checked])),condition:$('#tr-cond').value,statusAfter:$('#tr-st').value,note:val('tr-note'),photos:[]};
+    const nm=await insertMove(m,pad,$('#tr-f'));if(!nm){b.disabled=false;b.textContent='Принять и распечатать акт';return}
+    dlg.close();toast(`Принято по акту № ${nm.no}`+(claim?` · к возмещению ${money(claim)}`:''));printToolAct(nm)};
+}
+function repairTool(tid,dir){
+  const t=S.tools.get(tid);if(!t)return;const out=dir==='out';
+  open(`<h2>${out?'Отправить в ремонт':'Принять из ремонта'}: ${esc(t.name)}</h2>
+  <div class="f2">${field('tp-date','Дата',today(),'date')}</div>
+  <label>${out?'Куда и что сломано (сервисный центр, неисправность)':'Что сделали в сервисе, стоимость, гарантия или платно'}<textarea id="tp-note" required></textarea></label>
+  ${out?'':'<p class="note">Если по диагностике виноват получатель — откройте «История», акт возврата, и впишите сумму возмещения.</p>'}
+  <div class="dfoot"><button type="button" id="f-cancel">Отмена</button><button class="pri" type="button" id="tp-go">Сохранить</button></div>`,null,null);
+  $('#tp-go').onclick=async()=>{if(!val('tp-note')){toast('Опишите, что с инструментом');return}
+    const nm=await insertMove({id:uid(),toolId:t.id,kind:out?'repair_out':'repair_in',date:val('tp-date')||today(),note:val('tp-note'),kit:[],checks:{},photos:[],damage:[],claim:0,claimStatus:'none'});
+    if(nm){dlg.close();toast(out?'Отправлен в ремонт':'Инструмент снова на складе')}};
+}
+function toolHistory(tid){
+  const t=S.tools.get(tid);if(!t)return;const ms=toolMoves(tid),wh=canToolCat();
+  open(`<h2>${esc(t.name)} ${tBadge(t.status)}</h2><p class="muted" style="margin:0">${esc(kitSum(t.kit))} · стоимость комплекта ${money(kitValue(t.kit))}</p>
+  ${ms.length?`<table class="kitt"><thead><tr><th>Акт</th><th>Дата</th><th>Что</th><th>Кому / примечание</th><th>Возмещение</th><th></th></tr></thead><tbody>${ms.map(m=>`<tr><td>№ ${m.no}</td><td>${esc(fdate(m.date))}</td><td>${TKIND[m.kind]}${m.kind==='issue'?(m.returnedId?'':' <span class="tbadge tis">на руках</span>'):''}${m.kind==='return'&&m.statusAfter&&m.statusAfter!=='available'?' → '+TSTAT[m.statusAfter][0]:''}</td>
+    <td>${esc(holder(m)||m.note||'')}${(m.damage||[]).length?`<div class="muted">${(m.damage||[]).map(d=>esc(d.item+': '+TCN[d.kind]+(d.payer?', '+TPN[d.payer]:'')+(d.amount?', '+money(d.amount):''))).join('<br>')}</div>`:''}</td>
+    <td>${m.kind==='return'?`${m.claim?money(m.claim)+'<br>':''}<span class="muted">${TCLAIM[m.claimStatus]||''}</span>${m.claimStatus==='deposit'&&owed(m)?`<div class="warn" style="margin:2px 0">доплата ${money(owed(m))}</div>`:''}${wh&&owed(m)?`<div><button type="button" class="sm" data-tcs="paid:${esc(m.id)}">Оплачено</button> <button type="button" class="sm ghost" data-tcs="waived:${esc(m.id)}">Простить</button></div>`:''}${wh&&(m.damage||[]).some(d=>d.kind==='diag')?`<div><button type="button" class="sm" data-tcs="diag:${esc(m.id)}">Итог диагностики</button></div>`:''}`:''}</td>
+    <td>${['issue','return'].includes(m.kind)?`<button type="button" class="sm" data-tprint="${esc(m.id)}">Акт</button>`:''}</td></tr>`).join('')}</tbody></table>`:'<p class="muted">Движений ещё не было.</p>'}
+  <div class="dfoot"><button type="button" id="f-cancel">Закрыть</button></div>`,null,null);
+  dlg.classList.add('wide');
+  frm.querySelectorAll('[data-tprint]').forEach(b=>b.onclick=()=>printToolAct(S.tool_moves.get(b.dataset.tprint)));
+  frm.querySelectorAll('[data-tcs]').forEach(b=>b.onclick=async()=>{const [st,id]=b.dataset.tcs.split(':'),m=S.tool_moves.get(id);let patch;
+    if(st==='diag'){const who=prompt('Итог диагностики. Кто платит? Введите: 1 — получатель, 2 — гарантия завода, 3 — мы','1');if(!who)return;
+      const payer={1:'client',2:'warranty',3:'us'}[who.trim()];if(!payer){toast('Введите 1, 2 или 3');return}
+      let amount=0;if(payer==='client'){amount=+String(prompt('Сумма возмещения по счёту сервиса, ₸','')||'').replace(/\s/g,'').replace(',','.')||0;if(!amount){toast('Укажите сумму');return}}
+      const damage=(m.damage||[]).map(d=>d.kind==='diag'?{...d,kind:payer==='client'?'misuse':payer==='warranty'?'factory':'wear',payer,amount,note:(d.note?d.note+'; ':'')+'по диагностике сервиса'}:d);
+      const claim=damage.filter(d=>d.payer==='client').reduce((s,d)=>s+(+d.amount||0),0);patch={damage,claim,claimStatus:claim?(m.claimStatus==='deposit'&&+m.deposit?'deposit':'billed'):'none'}}
+    else patch={claimStatus:st};
+    const {error}=await sb.from('tool_moves').update(toRow('tool_moves',patch)).eq('id',id);if(error){fail('Не сохранилось',error);return}
+    Object.assign(m,patch);render();toolHistory(tid);toast('Сохранено')});
+}
+async function printToolAct(m){
+  if(!m)return;const t=S.tools.get(m.toolId)||{},issue=m.kind==='return'?S.tool_moves.get(m.issueId):null;
+  const win=popup('','_blank');if(!win){toast('Разрешите всплывающие окна для печати акта');return}
+  win.document.write('<p style="font:16px system-ui;padding:20px">Готовлю акт…</p>');
+  const sign=m.sign?await fileUrl(m.sign):'',shots=[];for(const p of (m.photos||[]).slice(0,8)){const u=await fileUrl(p);if(u)shots.push(u)}
+  const c=S.clients.get(m.clientId),o=S.objects.get(m.objectId),d=S.deals.get(m.dealId);
+  const ok=v=>v?'✔':'✘',chk=(L,ch)=>L.map(([k,l])=>`<li>${ok((ch||{})[k])} ${esc(l)}</li>`).join('');
+  const head=`<p><b>Передающая сторона:</b> ${esc(staffName(m.by))} (сотрудник)<br><b>${m.kind==='issue'?'Получатель':'Сдающий'}:</b> ${esc(m.recipient||'')}${m.phone?', тел. '+esc(m.phone):''}${c?`<br><b>Клиент:</b> ${esc(c.company||c.name)}${c.company&&c.name?' ('+esc(c.name)+')':''}`:''}${o?`<br><b>Объект:</b> ${esc(o.title)}`:''}${m.address?`<br><b>Адрес:</b> ${esc(m.address)}`:''}${d?`<br><b>Под заказ:</b> ${esc(d.title||'')}`:''}</p>
+  <p><b>Инструмент:</b> ${esc(t.name||'')}${[t.brand,t.model].filter(Boolean).length?' — '+esc([t.brand,t.model].filter(Boolean).join(' ')):''}${t.serial?', серийный № '+esc(t.serial):''}${t.invNo?', инв. № '+esc(t.invNo):''}</p>`;
+  let body;
+  if(m.kind==='issue')body=`<h1>АКТ № ${m.no}<br>приёма-передачи инструмента во временное пользование</h1><p class="c">от ${esc(fdate(m.date))}</p>${head}
+  <table><thead><tr><th>№</th><th>Комплектность</th><th class="n">Кол-во</th><th>Отметка при передаче</th><th class="n">Стоимость ед. при утере / поломке</th></tr></thead><tbody>${(m.kit||[]).map((k,n)=>`<tr><td>${n+1}</td><td>${esc(k.name)}</td><td class="n">${num(k.qty)}</td><td>${k.ok===false?'отсутствует':'есть, исправно'}${k.note?' — '+esc(k.note):''}</td><td class="n">${k.price?money(k.price):'—'}</td></tr>`).join('')}</tbody></table>
+  <p><b>Проверено при передаче:</b></p><ul class="nl">${chk(TCHK_OUT,m.checks)}</ul>
+  <p><b>Состояние:</b> ${esc(m.condition||'')}${m.note?'<br><b>Примечание:</b> '+esc(m.note):''}</p>
+  <p><b>Срок возврата:</b> ${esc(fdate(m.dueDate))}${m.deposit?` · <b>Залог:</b> ${money(m.deposit)}`:' · без залога'}</p>
+  <p><b>Условия пользования</b></p><ol class="sm">${TRULES.map(r=>`<li>${esc(r)}</li>`).join('')}</ol>`;
+  else{const late=issue?.dueDate&&m.date>issue.dueDate?Math.round((Date.parse(m.date)-Date.parse(issue.dueDate))/864e5):0,dmg=new Map((m.damage||[]).map(x=>[x.item,x]));
+    body=`<h1>АКТ № ${m.no}<br>возврата инструмента</h1><p class="c">от ${esc(fdate(m.date))}${issue?` · к акту выдачи № ${issue.no} от ${esc(fdate(issue.date))}`:''}</p>${head}
+  <table><thead><tr><th>№</th><th>Комплектность</th><th class="n">Выдано</th><th class="n">Возвращено</th><th>Состояние</th><th>Кто возмещает</th><th class="n">Сумма</th></tr></thead><tbody>${(m.kit||[]).map((k,n)=>{const x=dmg.get(k.name);return `<tr><td>${n+1}</td><td>${esc(k.name)}</td><td class="n">${num(k.qty)}</td><td class="n">${num(k.back)}</td><td>${esc(TCN[k.state]||'')}${k.note?' — '+esc(k.note):''}</td><td>${x?.payer?esc(TPN[x.payer]):'—'}</td><td class="n">${x?.amount?money(x.amount):'—'}</td></tr>`}).join('')}</tbody></table>
+  <p><b>Проверено при приёме:</b></p><ul class="nl">${chk(TCHK_IN,m.checks)}</ul>
+  <p><b>Состояние:</b> ${esc(m.condition||'')} · <b>после приёма:</b> ${esc(TSTAT[m.statusAfter]?.[0]||'')}${late?` · <b>просрочка возврата:</b> ${late} дн.`:''}${m.note?'<br><b>Примечание:</b> '+esc(m.note):''}</p>
+  <p class="tot">К возмещению получателем: ${money(m.claim||0)}${m.claim&&m.claimStatus==='deposit'?` — удерживается из залога ${money(m.deposit)}${m.claim>m.deposit?`, доплата ${money(m.claim-m.deposit)}`:`, к возврату ${money(m.deposit-m.claim)}`}`:!m.claim&&m.deposit?` · залог ${money(m.deposit)} возвращается`:''}</p>
+  ${(m.damage||[]).some(x=>x.kind==='diag')?'<p>Причина неисправности будет определена по диагностике сервисного центра; сумма возмещения — по её итогам.</p>':''}`}
+  win.document.open();win.document.write(`<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Акт № ${m.no} — ${esc(t.name||'')}</title><style>body{font:14px/1.45 system-ui,sans-serif;margin:28px;max-width:900px;color:#111}h1{font-size:18px;margin:0 0 4px;text-align:center}.c{text-align:center;margin:0 0 14px}table{border-collapse:collapse;width:100%;margin:10px 0}th,td{border:1px solid #bbb;padding:5px 7px;text-align:left;vertical-align:top}th{background:#f1f4f6}.n{text-align:right}.tot{font-weight:700;font-size:15px}ol.sm{font-size:12.5px;padding-left:18px}ul.nl{list-style:none;padding-left:4px;margin:4px 0}.shots{display:flex;flex-wrap:wrap;gap:6px}.shots img{width:150px;height:110px;object-fit:cover;border:1px solid #ccc}.sg{display:flex;gap:40px;margin-top:28px}.sg div{flex:1}.sg img{height:70px;display:block}@media print{button{display:none}body{margin:12mm}}</style></head><body>
+  <button onclick="print()" style="float:right;padding:8px 14px">Печать / PDF</button>${body}
+  ${shots.length?`<p><b>Фото ${m.kind==='issue'?'при выдаче':'при возврате'}:</b></p><div class="shots">${shots.map(u=>`<img src="${esc(u)}" alt="">`).join('')}</div>`:''}
+  <div class="sg"><div>${m.kind==='issue'?'Передал':'Принял'}: ____________________<br>${esc(staffName(m.by))}</div><div>${m.kind==='issue'?'Получил, с условиями ознакомлен':'Сдал'}: ${sign?`<img src="${esc(sign)}" alt="подпись">`:'____________________'}<br>${esc(m.recipient||'')}</div></div></body></html>`);win.document.close();
+}
+// overdue tools and unpaid damages for «Мой день»
+function toolHints(mid){
+  const out=[],T=today(),H=(p,lb,tx,o={})=>out.push({p,lb,tx,...o}),mine=m=>!mid||S.clients.get(m.clientId)?.managerId===mid||S.deals.get(m.dealId)?.managerId===mid||(m.by||'')===myEmail();
+  for(const m of sorted('tool_moves')){const t=S.tools.get(m.toolId);if(!t||!mine(m))continue;const who=`🔧 <b>${esc(t.name)}</b> у ${esc(holder(m))}`;
+    if(m.kind==='issue'&&!m.returnedId&&m.dueDate){const d=calDays(m.dueDate);
+      if(d<0)H(1,'Инструмент',`${who}: срок возврата был ${fdate(m.dueDate)}, просрочка ${-d} дн. — позвоните${m.phone?' '+esc(m.phone):''}`,{tl:t.id,k:'tool'});
+      else if(d<=1)H(2,'Инструмент',`${who}: вернуть ${d?'завтра':'сегодня'} — напомните получателю`,{tl:t.id,k:'tool'})}
+    if(owed(m))H(2,'Возмещение',`🔧 <b>${esc(t.name)}</b>: ${esc(cname(m.clientId)||m.recipient||'')} должен ${money(owed(m))} за поломку / утерю${m.claimStatus==='deposit'?' (сверх залога)':''} (акт № ${m.no})`,{tl:t.id,k:'tool'});
+  }
+  if(!mid)for(const t of sorted('tools').filter(t=>t.status==='repair')){const last=toolMoves(t.id)[0];if(last&&daysSince(last.date)>=14)H(3,'Ремонт',`🔧 <b>${esc(t.name)}</b> в ремонте ${daysSince(last.date)} дн. — узнайте в сервисе`,{tl:t.id})}
+  return out.sort((a,b)=>a.p-b.p);
+}
+const tlHintRow=h=>`<div class="hint p${h.p}"><span class="lb">${h.lb}</span><span class="tx">${h.tx}</span><button class="sm" data-tla="hist:${esc(h.tl)}">Открыть</button></div>`;
+$('#tl-add').onclick=()=>editTool('');
+$('#q-tl').addEventListener('input',rTools);
+$('#tl-kpi').addEventListener('click',e=>{const b=e.target.closest('[data-tlf]');if(b){tlFilter=tlFilter===b.dataset.tlf?'':b.dataset.tlf;rTools()}});
+$('#tl-rules').onclick=()=>{open(`<h2>Как выдавать и принимать инструмент</h2><ol><li><b>Выдача.</b> Нажмите «Выдать» у инструмента. Выберите клиента и сделку, впишите получателя и телефон, срок возврата.</li><li>Вместе с получателем проверьте каждую позицию комплекта, включите инструмент, проверьте насадки и заряд. Сфотографируйте комплект.</li><li>Получатель читает условия и расписывается пальцем на экране. Акт печатается — второй экземпляр отдайте получателю.</li><li><b>Возврат.</b> «Принять»: по каждой позиции отметьте, сколько вернули и в каком состоянии. CRM сама подскажет, кто платит и сколько.</li><li>Износ и севшие аккумуляторы — за нами. Заводской брак — гарантия. Сломал или потерял получатель — возмещает он. Не ясно — «Нужна диагностика», инструмент уходит в ремонт, сумму впишут после сервиса.</li><li>Просроченные возвраты и неоплаченные возмещения видны в «Моём дне» у менеджера клиента и на этой странице.</li></ol><h3>Условия в акте</h3><ol>${TRULES.map(r=>`<li>${esc(r)}</li>`).join('')}</ol><div class="dfoot"><button type="button" id="f-cancel">Понятно</button></div>`,null,null)};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-tla]');if(!b)return;const [a,id]=b.dataset.tla.split(':');
+  if(b.closest('#dlg')&&a!=='hist')return;
+  ({issue:issueTool,ret:returnTool,rep:t=>repairTool(t,'out'),repin:t=>repairTool(t,'in'),hist:toolHistory,edit:editTool})[a]?.(id)});
+
 /* ---------- active assistant: next steps, contact log, daily hints ---------- */
 const KIND=[['call','Звонок'],['meet','Встреча'],['msg','Сообщение'],['note','Заметка']],KN=Object.fromEntries(KIND);
 const daysSince=d=>d?Math.floor((Date.parse(today())-Date.parse(String(d).slice(0,10)))/864e5):1e9;
@@ -1831,6 +2114,7 @@ function rToday(){
     .map(([l,v,hot])=>`<div class="kpi${hot&&v?' hot':''}"><span>${l}</span><b>${v}</b></div>`).join('');
   const note=!boss&&!mid?'<p class="note">Ваша почта не привязана к сотруднику — показаны все сделки. Попросите РОП указать вашу почту в разделе «Сотрудники».</p>':'';
   $('#t-list').innerHTML=note+(hs.length?hs.slice(0,120).map(h=>`<div class="hint p${h.p}"><span class="lb">${h.lb}</span><span class="tx">${h.tx}${boss&&!mid&&h.mgr?` <span class="muted">· ${esc(mname(h.mgr))}</span>`:''}</span>${h.d?`<button class="sm" data-od="${esc(h.d)}">Открыть</button>`:h.c?`<button class="sm" data-c="${esc(h.c)}">Открыть</button>`:'<span></span>'}</div>`).join(''):'<div class="muted">Всё сделано — срочных задач нет. Можно позвонить постоянным клиентам.</div>');
+  {const th=toolHints(mid);if(th.length)$('#t-list').insertAdjacentHTML('beforeend','<h3 style="margin:14px 0 2px">Инструмент на объектах</h3>'+th.map(tlHintRow).join(''))}
   if(boss&&!mid){const mh=mHints();if(mh.length)$('#t-list').insertAdjacentHTML('beforeend','<h3 style="margin:14px 0 2px">Монтаж</h3>'+mh.map(hintRow).join(''));const th=ROLE==='admin'?tHints():[];if(th.length)$('#t-list').insertAdjacentHTML('beforeend','<h3 style="margin:14px 0 2px">Тендеры</h3>'+th.map(tHintRow).join(''))}
   $('#t-rop-p').hidden=!boss||!!mid;
   if(boss&&!mid){const all=hints('');
@@ -1846,7 +2130,7 @@ async function aiCall(body){
 }
 $('#t-plan').onclick=async()=>{const b=$('#t-plan'),out=$('#t-plan-out'),boss=ROLE==='admin'||ROLE==='head',mid=boss?$('#t-mgr').value:myMid();
   b.disabled=true;b.textContent='Составляю план…';out.hidden=false;out.textContent='ИИ читает сделки, клиентов и журнал контактов…';
-  const hs=TROLES.includes(ROLE)?tHints():MROLES.includes(ROLE)?[...mHints(),...tHints()]:hints(mid);
+  const hs=TROLES.includes(ROLE)?tHints():MROLES.includes(ROLE)?[...mHints(),...tHints(),...toolHints(ROLE==='foreman'?myMid():'')]:[...hints(mid),...toolHints(mid)];
   try{out.innerHTML=md(await aiCall({mode:'day_plan',managerId:mid,hints:hs.slice(0,60).map(h=>h.lb+': '+hintText(h))}))}catch(e){out.textContent=e.message}
   b.disabled=false;b.textContent='Обновить план'};
 
